@@ -174,8 +174,15 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                     </div>
                   </div>
                   <div className="relative overflow-hidden max-h-[600px] bg-[#282c34]">
-                    <div className="relative min-h-[500px] flex">
-                      <div className="flex-shrink-0 w-12 bg-[#21252b] border-r border-[#181a1f] py-4 text-right pr-2">
+                    <div className="relative min-h-[500px] flex" onScroll={(e) => {
+                      const target = e.currentTarget;
+                      const lineNumbers = target.querySelector('.line-numbers');
+                      const textarea = target.querySelector('textarea');
+                      const highlight = target.querySelector('.syntax-highlighter');
+                      if (lineNumbers) lineNumbers.scrollTop = target.scrollTop;
+                      if (highlight) (highlight as HTMLElement).style.transform = `translateY(-${target.scrollTop}px)`;
+                    }}>
+                      <div className="flex-shrink-0 w-12 bg-[#21252b] border-r border-[#181a1f] py-4 text-right pr-2 overflow-hidden line-numbers">
                         {editedCode.split('\n').map((_, i) => (
                           <div 
                             key={i}
@@ -186,7 +193,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                         ))}
                       </div>
                       <div className="flex-1 relative overflow-auto">
-                        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                        <div className="absolute inset-0 overflow-hidden pointer-events-none syntax-highlighter">
                           <SyntaxHighlighter
                             language="javascript"
                             style={oneDark}
