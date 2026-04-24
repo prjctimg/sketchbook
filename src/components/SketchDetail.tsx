@@ -173,33 +173,52 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                       </button>
                     </div>
                   </div>
-                  <div className="relative overflow-auto max-h-[600px]">
-                    <textarea
-                      value={editedCode}
-                      onChange={handleCodeChange}
-                      spellCheck={false}
-                      className="w-full min-h-[500px] p-4 font-mono-sm leading-relaxed resize-none focus:outline-none bg-[#282c34] text-[#abb2bf]"
-                      style={{
-                        fontFamily: '"JetBrains Mono", monospace',
-                        lineHeight: '1.6',
-                      }}
-                      placeholder="// Edit your sketch code here..."
-                    />
-                    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                      <SyntaxHighlighter
-                        language="javascript"
-                        style={oneDark}
-                        customStyle={{
-                          margin: 0,
-                          padding: '1rem',
-                          fontSize: '14px',
-                          fontFamily: '"JetBrains Mono", monospace',
-                          background: 'transparent',
-                          lineHeight: '1.6',
-                        }}
-                      >
-                        {editedCode || '// Edit your sketch code here...'}
-                      </SyntaxHighlighter>
+                  <div className="relative overflow-hidden max-h-[600px] bg-[#282c34]">
+                    <div className="relative min-h-[500px] flex">
+                      <div className="flex-shrink-0 w-12 bg-[#21252b] border-r border-[#181a1f] py-4 text-right pr-2">
+                        {editedCode.split('\n').map((_, i) => (
+                          <div 
+                            key={i}
+                            className="text-[#4b5263] font-mono text-xs leading-[1.6] h-[1.6em]"
+                          >
+                            {i + 1}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex-1 relative overflow-auto">
+                        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                          <SyntaxHighlighter
+                            language="javascript"
+                            style={oneDark}
+                            customStyle={{
+                              background: 'transparent',
+                              margin: 0,
+                              padding: '1rem',
+                              fontSize: '14px',
+                              fontFamily: '"JetBrains Mono", monospace',
+                              lineHeight: '1.6',
+                            }}
+                            wrappingStyle={{ whiteSpace: 'pre-wrap' }}
+                          >
+                            {editedCode || ' '}
+                          </SyntaxHighlighter>
+                        </div>
+                        <textarea
+                          value={editedCode}
+                          onChange={handleCodeChange}
+                          spellCheck={false}
+                          className="absolute inset-0 w-full h-full bg-transparent text-transparent caret-white font-mono text-sm resize-none focus:outline-none"
+                          style={{
+                            fontFamily: '"JetBrains Mono", monospace',
+                            lineHeight: '1.6',
+                            padding: '1rem',
+                            paddingLeft: '1rem',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'normal',
+                          }}
+                          placeholder="// Edit your sketch code here..."
+                        />
+                      </div>
                     </div>
                   </div>
                 </motion.div>

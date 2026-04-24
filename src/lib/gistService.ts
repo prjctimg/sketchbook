@@ -103,6 +103,8 @@ async function fetchSketchCode(rawUrl: string): Promise<string> {
 
 function extractCdnUrls(htmlContent: string): string[] {
   const cdnUrls: string[] = [];
+  
+  // Extract script src URLs
   const scriptSrcRegex = /<script[^>]+src=["']([^"']+)["'][^>]*>/gi;
   let match;
   while ((match = scriptSrcRegex.exec(htmlContent)) !== null) {
@@ -111,6 +113,37 @@ function extractCdnUrls(htmlContent: string): string[] {
       cdnUrls.push(src);
     }
   }
+  
+  // Extract link href URLs (for CSS libraries)
+  const linkHrefRegex = /<link[^>]+href=["']([^"']+)["'][^>]*>/gi;
+  while ((match = linkHrefRegex.exec(htmlContent)) !== null) {
+    const href = match[1];
+    if (href.startsWith('http://') || href.startsWith('https://')) {
+      // Only include CSS links (not icon files or favicons)
+      if (href.includes('.css')) {
+        cdnUrls.push(href);
+      }
+    }
+  }
+  
+  // Pattern-based extraction: look for CDN library patterns in inline scripts
+  // Common patterns: cdnjs, unpkg, jsdelivr, cloudflare, etc.
+  const cdnPatterns = [
+    /https?:\/\/cdn\d*\.cloudflare\.com\/ajax\/libs\/([\w\-/@]+)/gi,
+    /https?:\/\/cdn\.jsdelivr\.net\/npm\/([\w\-/@]+)/gi,
+    /https?:\/\/unpkg\.com\/([\w\-/@]+)/gi,
+    /https?:\/\/cdn\.jsdelivr\.net\/([\w\-/@]+)/gi,
+  ];
+  
+  for (const pattern of cdnPatterns) {
+    while ((match = pattern.exec(htmlContent)) !== null) {
+      const fullUrl = match[0];
+      if (!cdnUrls.includes(fullUrl) && !fullUrl.includes('p5.min.js') && !fullUrl.includes('p5.js')) {
+        cdnUrls.push(fullUrl);
+      }
+    }
+  }
+  
   return cdnUrls;
 }
 
