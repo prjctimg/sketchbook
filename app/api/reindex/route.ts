@@ -88,6 +88,17 @@ export async function POST(request: NextRequest) {
 
     if (!response.ok) {
       const error = await response.json();
+      
+      // Check if it's an ownership verification issue
+      const errorMessage = error?.error?.message || '';
+      if (errorMessage.includes('ownership') || response.status === 403) {
+        return NextResponse.json({ 
+          error: 'Failed to verify URL ownership', 
+          details: error,
+          help: 'Add the service account email to Google Search Console with Owner permissions. See: https://support.google.com/webmasters/answer/35179'
+        }, { status: 403 });
+      }
+      
       return NextResponse.json({ error: 'Failed to notify Google', details: error }, { status: response.status });
     }
 
