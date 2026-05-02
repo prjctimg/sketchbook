@@ -7,12 +7,9 @@ interface GoogleAnalyticsProps {
   measurementId?: string;
 }
 
-export function GoogleAnalytics({ measurementId = 'G-4STDNK2PXC' }: GoogleAnalyticsProps) {
+export function GoogleAnalytics({ measurementId }: GoogleAnalyticsProps) {
   const gaId = 'G-4STDNK2PXC';
-  if (!measurementId) {
-    return null;
-  }
-
+  
   return (
     <>
       <Script
@@ -24,7 +21,7 @@ export function GoogleAnalytics({ measurementId = 'G-4STDNK2PXC' }: GoogleAnalyt
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
             
-            gtag('config', '${measurementId}', {
+            gtag('config', '${gaId}', {
               cookie_domain: 'prjctimg.me',
               cookie_flags: 'SameSite=Lax; Secure',
               linker: {
