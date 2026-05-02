@@ -8,6 +8,7 @@ interface GoogleAnalyticsProps {
 }
 
 export function GoogleAnalytics({ measurementId = 'G-4STDNK2PXC' }: GoogleAnalyticsProps) {
+  const gaId = 'G-4STDNK2PXC';
   if (!measurementId) {
     return null;
   }
@@ -39,7 +40,7 @@ export function GoogleAnalytics({ measurementId = 'G-4STDNK2PXC' }: GoogleAnalyt
         }}
       />
       
-      <GA gaId={measurementId} />
+      <GA gaId={gaId} />
     </>
   );
 }

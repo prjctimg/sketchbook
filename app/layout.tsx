@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import Script from "next/script";
 
 export const metadata: Metadata = {
   title: "skchbk",
@@ -37,6 +38,21 @@ export default function RootLayout({
       <body className="antialiased">
         {children}
         <GoogleAnalytics />
+        <Script
+          id="ga-pageview-tracker"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              if (window.gtag) {
+                window.gtag('config', 'G-4STDNK2PXC', {
+                  page_path: window.location.pathname,
+                  page_location: window.location.href,
+                  page_title: document.title
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
   );
