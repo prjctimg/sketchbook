@@ -107,11 +107,12 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
               className="aspect-square bg-surface-container-highest relative overflow-hidden border border-outline/10"
             >
                <P5Wrapper 
-                 key={reloadKey} 
-                 sketch={sketchFn} 
-                 className="w-full h-full flex items-center justify-center p5-canvas-container"
-                 cdnUrls={sketch.cdnUrls}
-               />
+                  key={reloadKey} 
+                  sketch={sketchFn} 
+                  className="w-full h-full flex items-center justify-center p5-canvas-container"
+                  cdnUrls={sketch.cdnUrls}
+                  code={editedCode}
+                />
                
                {/* Controls Overlaid on Canvas */}
                <div className="absolute bottom-6 right-6 flex space-x-2">

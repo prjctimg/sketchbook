@@ -6,6 +6,7 @@ interface P5WrapperProps {
   sketch: (p: any) => void;
   className?: string;
   cdnUrls?: string[];
+  code?: string;
 }
 
 const knownModuleExports: Record<string, any> = {
@@ -13,7 +14,53 @@ const knownModuleExports: Record<string, any> = {
   'd3': ['Delaunay', 'select', 'scaleLinear', 'scaleOrdinal', 'schemeCategory10'],
 };
 
-export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls = [] }) => {
+function parseCdnPackagesFromCode(code: string): string[] {
+  if (!code) return [];
+  
+  const lines = code.split('\n');
+  const firstLine = lines[0].trim();
+  
+  const cdnCommentPatterns = [
+    /^\/\/\s*cdn:\s*(.+)$/i,
+    /^\/\*\s*cdn:\s*(.+?)\s*\*\/$/i,
+  ];
+  
+  for (const pattern of cdnCommentPatterns) {
+    const match = firstLine.match(pattern);
+    if (match) {
+      const packages = match[1].split(',').map(p => p.trim()).filter(Boolean);
+      return packages;
+    }
+  }
+  
+  return [];
+}
+
+function packageToCdnUrl(pkg: string): string | null {
+  const jsdelivr = `https://cdn.jsdelivr.net/npm/${pkg}`;
+  const unpkg = `https://unpkg.com/${pkg}`;
+  
+  const knownPackages: Record<string, string> = {
+    'p5.js': 'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
+    'p5': 'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
+    'd3': 'https://cdn.jsdelivr.net/npm/d3@7',
+    'd3-delaunay': 'https://cdn.jsdelivr.net/npm/d3-delaunay@6',
+    'lodash': 'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js',
+    'jquery': 'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js',
+  };
+  
+  if (knownPackages[pkg]) {
+    return knownPackages[pkg];
+  }
+  
+  if (pkg.includes('/')) {
+    return jsdelivr;
+  }
+  
+  return unpkg;
+}
+
+export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls = [], code }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const p5InstanceRef = useRef<any>(null);
   const [loaded, setLoaded] = useState(false);
@@ -30,7 +77,12 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
         url => !url.includes('p5.js') && !url.includes('p5.min.js')
       );
       
-      const allCdnUrls = [...externalUrls, ...defaultCdnUrls];
+      const codePackages = code ? parseCdnPackagesFromCode(code) : [];
+      const codeCdnUrls = codePackages
+        .map(pkg => packageToCdnUrl(pkg))
+        .filter((url): url is string => url !== null);
+      
+      const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls, ...defaultCdnUrls])];
 
       const loadedModules: Record<string, any> = {};
 
