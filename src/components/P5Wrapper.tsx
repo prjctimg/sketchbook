@@ -41,8 +41,6 @@ function packageToCdnUrl(pkg: string): string | null {
   const unpkg = `https://unpkg.com/${pkg}`;
   
   const knownPackages: Record<string, string> = {
-    'p5.js': 'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
-    'p5': 'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js',
     'd3': 'https://cdn.jsdelivr.net/npm/d3@7',
     'd3-delaunay': 'https://cdn.jsdelivr.net/npm/d3-delaunay@6',
     'lodash': 'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js',
@@ -63,16 +61,14 @@ function packageToCdnUrl(pkg: string): string | null {
 export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls = [], code }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const p5InstanceRef = useRef<any>(null);
-  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scriptsLoaded, setScriptsLoaded] = useState(false);
 
   useEffect(() => {
     setError(null);
+    let cancelled = false;
+
     const loadExternalScripts = async () => {
-      const defaultCdnUrls = [
-        'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js'
-      ];
-      
       const externalUrls = cdnUrls.filter(
         url => !url.includes('p5.js') && !url.includes('p5.min.js')
       );
@@ -82,11 +78,11 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
         .map(pkg => packageToCdnUrl(pkg))
         .filter((url): url is string => url !== null);
       
-      const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls, ...defaultCdnUrls])];
-
-      const loadedModules: Record<string, any> = {};
+      const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls])];
 
       for (const url of allCdnUrls) {
+        if (cancelled) return;
+        
         if (!document.querySelector(`script[src="${url}"]`)) {
           try {
             await new Promise<void>((resolve, reject) => {
@@ -94,7 +90,7 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
               script.src = url;
               script.async = false;
               script.onload = () => resolve();
-              script.onerror = (e) => reject(new Error(`Failed to load ${url}`));
+              script.onerror = () => reject(new Error(`Failed to load ${url}`));
               document.head.appendChild(script);
             });
 
@@ -108,7 +104,6 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
                 }
               }
               if (Object.keys(moduleObj).length > 0) {
-                loadedModules[moduleName] = moduleObj;
                 if (!(window as any).d3 && moduleName === 'd3-delaunay') {
                   (window as any).d3 = moduleObj;
                 }
@@ -117,46 +112,44 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
           } catch (e) {
             console.warn(`Script load warning for ${url}:`, e);
           }
-        } else {
-          const moduleName = extractModuleName(url);
-          if (moduleName && knownModuleExports[moduleName]) {
-            const exports = knownModuleExports[moduleName];
-            const moduleObj: Record<string, any> = {};
-            for (const exp of exports) {
-              if ((window as any)[exp]) {
-                moduleObj[exp] = (window as any)[exp];
-              }
-            }
-            if (Object.keys(moduleObj).length > 0) {
-              loadedModules[moduleName] = moduleObj;
-              if (!(window as any).d3 && moduleName === 'd3-delaunay') {
-                (window as any).d3 = moduleObj;
-              }
-            }
-          }
         }
       }
       
-      setLoaded(true);
+      if (!cancelled) {
+        setScriptsLoaded(true);
+      }
     };
 
     loadExternalScripts().catch((e: unknown) => {
-      console.error('Failed to load scripts:', e);
-      setError(e instanceof Error ? e.message : String(e));
+      if (!cancelled) {
+        console.error('Failed to load scripts:', e);
+        setError(e instanceof Error ? e.message : String(e));
+      }
     });
-  }, [cdnUrls]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cdnUrls, code]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!scriptsLoaded) return;
+
+    let cancelled = false;
 
     const initP5 = async () => {
       try {
-        const p5 = (await import('p5')).default;
+        const p5Module = await import('p5');
+        const P5 = p5Module.default;
+        
+        if (cancelled) return;
+        
         if (containerRef.current) {
           if (p5InstanceRef.current) {
             p5InstanceRef.current.remove();
+            p5InstanceRef.current = null;
           }
-          p5InstanceRef.current = new p5(sketch, containerRef.current);
+          p5InstanceRef.current = new P5(sketch, containerRef.current);
         }
       } catch (e: unknown) {
         console.error('Failed to initialize p5:', e);
@@ -167,11 +160,13 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
     initP5();
 
     return () => {
+      cancelled = true;
       if (p5InstanceRef.current) {
         p5InstanceRef.current.remove();
+        p5InstanceRef.current = null;
       }
     };
-  }, [sketch, loaded]);
+  }, [sketch, scriptsLoaded]);
 
   if (error) {
     return (

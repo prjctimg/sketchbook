@@ -7,8 +7,9 @@ import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
 import { getDemoSketch } from '../data/sketches';
 import { wrapSketchCode } from '../lib/sketchUtils';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneDark } from 'react-syntax-highlighter/dist/cjs/styles/prism';
+import CodeMirror from '@uiw/react-codemirror';
+import { javascript } from '@codemirror/lang-javascript';
+import Markdown from 'react-markdown';
 
 interface SketchDetailProps {
   sketch: SketchMetadata;
@@ -21,10 +22,6 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [editedCode, setEditedCode] = useState(sketch.code || '');
   const canvasContainerRef = useRef<HTMLDivElement>(null);
-
-  const handleCodeChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setEditedCode(e.target.value);
-  };
 
   const [sketchFn, setSketchFn] = useState(() => 
     sketch.code 
@@ -145,7 +142,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                <span>Interaction: Mouse Move / Click</span>
             </div>
 
-            {/* In-page Code Viewer */}
+            {/* In-page Code Viewer with CodeMirror */}
             <AnimatePresence>
               {showCode && (
                 <motion.div 
@@ -153,7 +150,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }}
-                  className="mt-8 border border-outline/10 bg-surface-container-overflow overflow-hidden"
+                  className="border border-outline/10 bg-surface-container overflow-hidden"
                 >
                   <div className="flex justify-between items-center px-4 py-3 border-b border-outline/10 bg-surface-container">
                     <div className="flex items-center space-x-3">
@@ -174,60 +171,21 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                       </button>
                     </div>
                   </div>
-                  <div className="relative overflow-hidden max-h-[600px] bg-[#282c34]">
-                    <div className="relative min-h-[500px] flex" onScroll={(e) => {
-                      const target = e.currentTarget;
-                      const lineNumbers = target.querySelector('.line-numbers');
-                      const textarea = target.querySelector('textarea');
-                      const highlight = target.querySelector('.syntax-highlighter');
-                      if (lineNumbers) lineNumbers.scrollTop = target.scrollTop;
-                      if (highlight) (highlight as HTMLElement).style.transform = `translateY(-${target.scrollTop}px)`;
-                    }}>
-                      <div className="flex-shrink-0 w-12 bg-[#21252b] border-r border-[#181a1f] py-4 text-right pr-2 overflow-hidden line-numbers">
-                        {editedCode.split('\n').map((_, i) => (
-                          <div 
-                            key={i}
-                            className="text-[#4b5263] font-mono text-xs leading-[1.6] h-[1.6em]"
-                          >
-                            {i + 1}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="flex-1 relative overflow-auto">
-                        <div className="absolute inset-0 overflow-hidden pointer-events-none syntax-highlighter">
-                          <SyntaxHighlighter
-                            language="javascript"
-                            style={oneDark}
-                            customStyle={{
-                              background: 'transparent',
-                              margin: 0,
-                              padding: '1rem',
-                              fontSize: '14px',
-                              fontFamily: '"JetBrains Mono", monospace',
-                              lineHeight: '1.6',
-                            }}
-                            wrappingStyle={{ whiteSpace: 'pre-wrap' }}
-                          >
-                            {editedCode || ' '}
-                          </SyntaxHighlighter>
-                        </div>
-                        <textarea
-                          value={editedCode}
-                          onChange={handleCodeChange}
-                          spellCheck={false}
-                          className="absolute inset-0 w-full h-full bg-transparent text-transparent caret-white font-mono text-sm resize-none focus:outline-none"
-                          style={{
-                            fontFamily: '"JetBrains Mono", monospace',
-                            lineHeight: '1.6',
-                            padding: '1rem',
-                            paddingLeft: '1rem',
-                            whiteSpace: 'pre-wrap',
-                            wordBreak: 'normal',
-                          }}
-                          placeholder="// Edit your sketch code here..."
-                        />
-                      </div>
-                    </div>
+                  <div className="overflow-hidden">
+                    <CodeMirror
+                      value={editedCode}
+                      height="500px"
+                      theme="dark"
+                      extensions={[javascript()]}
+                      onChange={(value) => setEditedCode(value)}
+                      className="text-sm"
+                      basicSetup={{
+                        lineNumbers: true,
+                        foldGutter: true,
+                        highlightActiveLine: true,
+                        highlightSelectionMatches: true,
+                      }}
+                    />
                   </div>
                 </motion.div>
               )}
@@ -240,9 +198,9 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
               <div className="mb-4">
                 <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-2 py-1">About the sketch</span>
               </div>
-              <p className="font-mono leading-relaxed opacity-80 text-justify">
-                {sketch.description}
-              </p>
+              <div className="font-mono leading-relaxed opacity-80 text-justify">
+                <Markdown>{sketch.description}</Markdown>
+              </div>
             </section>
 
             {/* Technical Details */}
