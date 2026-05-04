@@ -16,22 +16,22 @@ export const wrapSketchCode = (code: string) => {
       const functionBody = `
         with(p) {
           ${code}
-          
-          // Bind lifecycle functions to p instance if they were defined globally
-          if (typeof setup === 'function') { p.setup = setup; p.setup(); }
-          if (typeof draw === 'function') { p.draw = draw; }
-          if (typeof preload === 'function') { p.preload = preload; }
-          if (typeof mousePressed === 'function') { p.mousePressed = mousePressed; }
-          if (typeof mouseReleased === 'function') { p.mouseReleased = mouseReleased; }
-          if (typeof mouseClicked === 'function') { p.mouseClicked = mouseClicked; }
-          if (typeof mouseMoved === 'function') { p.mouseMoved = mouseMoved; }
-          if (typeof mouseDragged === 'function') { p.mouseDragged = mouseDragged; }
-          if (typeof mouseWheel === 'function') { p.mouseWheel = mouseWheel; }
-          if (typeof keyPressed === 'function') { p.keyPressed = keyPressed; }
-          if (typeof keyReleased === 'function') { p.keyReleased = keyReleased; }
-          if (typeof keyTyped === 'function') { p.keyTyped = keyTyped; }
-          if (typeof windowResized === 'function') { p.windowResized = windowResized; }
         }
+        
+        // Bind lifecycle functions to p instance if they were defined
+        if (typeof setup === 'function') p.setup = setup;
+        if (typeof draw === 'function') p.draw = draw;
+        if (typeof preload === 'function') p.preload = preload;
+        if (typeof mousePressed === 'function') p.mousePressed = mousePressed;
+        if (typeof mouseReleased === 'function') p.mouseReleased = mouseReleased;
+        if (typeof mouseClicked === 'function') p.mouseClicked = mouseClicked;
+        if (typeof mouseMoved === 'function') p.mouseMoved = mouseMoved;
+        if (typeof mouseDragged === 'function') p.mouseDragged = mouseDragged;
+        if (typeof mouseWheel === 'function') p.mouseWheel = mouseWheel;
+        if (typeof keyPressed === 'function') p.keyPressed = keyPressed;
+        if (typeof keyReleased === 'function') p.keyReleased = keyReleased;
+        if (typeof keyTyped === 'function') p.keyTyped = keyTyped;
+        if (typeof windowResized === 'function') p.windowResized = windowResized;
       `;
       const fn = new Function('p', functionBody);
       fn(p);

@@ -17,23 +17,26 @@ const knownModuleExports: Record<string, any> = {
 function parseCdnPackagesFromCode(code: string): string[] {
   if (!code) return [];
   
+  const packages: string[] = [];
   const lines = code.split('\n');
-  const firstLine = lines[0].trim();
   
-  const cdnCommentPatterns = [
-    /^\/\/\s*cdn:\s*(.+)$/i,
-    /^\/\*\s*cdn:\s*(.+?)\s*\*\/$/i,
+  const npmCommentPatterns = [
+    /^\/\/\s*npm:\s*(.+)$/i,
+    /^\/\*\s*npm:\s*(.+?)\s*\*\/$/i,
   ];
   
-  for (const pattern of cdnCommentPatterns) {
-    const match = firstLine.match(pattern);
-    if (match) {
-      const packages = match[1].split(',').map(p => p.trim()).filter(Boolean);
-      return packages;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    for (const pattern of npmCommentPatterns) {
+      const match = trimmed.match(pattern);
+      if (match) {
+        const pkgs = match[1].split(',').map(p => p.trim()).filter(Boolean);
+        packages.push(...pkgs);
+      }
     }
   }
   
-  return [];
+  return [...new Set(packages)];
 }
 
 function packageToCdnUrl(pkg: string): string | null {

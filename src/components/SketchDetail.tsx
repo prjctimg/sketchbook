@@ -167,10 +167,9 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                     <div className="flex items-center space-x-2">
                       <button 
                         onClick={runCode}
-                        className="flex items-center space-x-1.5 font-mono-xs uppercase tracking-widest px-3 py-1.5 bg-primary text-on-primary hover:opacity-90 transition-opacity"
+                        className="font-mono-xs uppercase tracking-widest px-3 py-1.5 bg-primary text-on-primary transition-colors hover:bg-primary/90"
                       >
-                        <Play className="w-3 h-3" />
-                        <span>Run Code</span>
+                        Run
                       </button>
                       <button onClick={() => setShowCode(false)} className="opacity-40 hover:opacity-100 transition-opacity">
                         <ChevronUp size={18} />
