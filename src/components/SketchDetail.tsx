@@ -9,7 +9,13 @@ import { getDemoSketch } from '../data/sketches';
 import { wrapSketchCode } from '../lib/sketchUtils';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
-import Markdown from 'react-markdown';
+import Markdown, { Components } from 'react-markdown';
+
+const markdownComponents: Components = {
+  a: ({ node, ...props }) => (
+    <a {...props} className="text-blue-500 hover:text-blue-700 underline" />
+  ),
+};
 
 interface SketchDetailProps {
   sketch: SketchMetadata;
@@ -199,7 +205,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                 <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-2 py-1">About the sketch</span>
               </div>
               <div className="font-mono leading-relaxed opacity-80 text-justify">
-                <Markdown>{sketch.description}</Markdown>
+                <Markdown components={markdownComponents}>{sketch.description}</Markdown>
               </div>
             </section>
 
