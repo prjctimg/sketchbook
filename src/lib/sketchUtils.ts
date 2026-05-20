@@ -50,7 +50,7 @@ export function transformToInstanceMode(code: string): string {
       }
 
       const body = code.substring(braceStart + 1, j - 1);
-      result += `p.${name} = function(${params}) { with(p) { ${body} } };`;
+      result += `p.${name} = function(${params}) { with(this) { ${body} } };`;
       i = j;
       matched = true;
       break;
