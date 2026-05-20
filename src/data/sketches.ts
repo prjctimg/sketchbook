@@ -1,5 +1,5 @@
 import { SketchMetadata } from '../types';
-import p5 from 'p5';
+import type p5 from 'p5';
 import { fetchGistSketches, mergeSketches } from '../lib/gistService';
 
 let cachedSketches: SketchMetadata[] | null = null;

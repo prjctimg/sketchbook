@@ -11,7 +11,7 @@ import { SketchMetadata } from '@/src/types';
 import { Footer } from '@/src/components/Footer';
 
 export default function Home() {
-  const [currentView, setCurrentView] = useState<'gallery'>('gallery');
+  const [currentView, setCurrentView] = useState<'gallery' | 'archive' | 'about'>('gallery');
   const [selectedSketchId, setSelectedSketchId] = useState<string | null>(null);
   const [dynamicSketches, setDynamicSketches] = useState<SketchMetadata[]>([]);
   const [syncing, setSyncing] = useState(false);
@@ -61,7 +61,7 @@ export default function Home() {
   const allSketches = dynamicSketches;
   const selectedSketch = allSketches.find(s => s.id === selectedSketchId);
 
-  const handleNavigate = (view: 'gallery') => {
+  const handleNavigate = (view: 'gallery' | 'archive' | 'about') => {
     setCurrentView(view);
     setSelectedSketchId(null);
     window.scrollTo(0, 0);
@@ -74,7 +74,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col transition-colors duration-300">
-      <Navbar onNavigate={() => handleNavigate('gallery')} currentView={currentView} />
+          <Navbar onNavigate={handleNavigate} currentView={currentView} />
       
       <AnimatePresence mode="wait">
         {selectedSketch ? (

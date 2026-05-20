@@ -90,7 +90,7 @@ function generateThumbnailFromId(id: string): string {
     return ((acc << 5) - acc) + char.charCodeAt(0);
   }, 0);
   const seed = Math.abs(hash);
-  return `https://picsum.ai/seed/${seed}/800/800`;
+  return `https://picsum.photos/seed/${seed}/800/800`;
 }
 
 async function fetchSketchCode(rawUrl: string): Promise<string> {
@@ -163,7 +163,7 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
     const additionalInfo = firstComment && gist.description ? firstComment : null;
     
     let code: string | undefined;
-    let cdnUrls: string[] = ['https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js'];
+    let cdnUrls: string[] = [];
     try {
       code = await fetchSketchCode(sketchFile.raw_url);
       
@@ -171,7 +171,7 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
       if (indexHtmlFile) {
         const indexHtml = await fetchSketchCode(indexHtmlFile.raw_url);
         const extractedUrls = extractCdnUrls(indexHtml);
-        cdnUrls = [...cdnUrls, ...extractedUrls.filter(url => !url.includes('p5.min.js') && !url.includes('p5.js'))];
+        cdnUrls = extractedUrls.filter(url => !url.includes('p5.min.js') && !url.includes('p5.js'));
       }
     } catch (e) {
       console.warn(`Failed to fetch code for gist ${gist.id}:`, e);
