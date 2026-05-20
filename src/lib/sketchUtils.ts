@@ -111,15 +111,17 @@ p.draw = function() {
 function drawCellShape(cell) {
   if (!cell || cell.length < 3) return;
   p.beginShape();
+  p.bezierOrder(2);
   const p0 = cell[0];
   const p1 = cell[1];
-  p.vertex((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+  p.bezierVertex((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
   for (let i = 1; i < cell.length; i++) {
     const pCurrent = cell[i];
     const pNext = cell[(i + 1) % cell.length];
     const midX = (pCurrent[0] + pNext[0]) / 2;
     const midY = (pCurrent[1] + pNext[1]) / 2;
-    p.quadraticVertex(pCurrent[0], pCurrent[1], midX, midY);
+    p.bezierVertex(pCurrent[0], pCurrent[1]);
+    p.bezierVertex(midX, midY);
   }
   p.endShape(p.CLOSE);
 }
