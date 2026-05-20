@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
-import { wrapSketchCode, demoSketchCode } from '../lib/sketchUtils';
+import { wrapSketchCode } from '../lib/sketchUtils';
 
 interface SketchCardProps {
   sketch: SketchMetadata;
@@ -15,16 +15,17 @@ interface SketchCardProps {
 
 export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, className }) => {
   const sketchFn = useMemo(() => {
+    if (!sketch.code) return () => {};
+    const baseSketch = wrapSketchCode(sketch.code);
     return (p: any) => {
-      const wrapped = wrapSketchCode(demoSketchCode);
-      wrapped(p);
+      baseSketch(p);
       const originalDraw = p.draw;
       p.draw = () => {
         if (originalDraw) originalDraw();
         p.noLoop();
       };
     };
-  }, []);
+  }, [sketch.code]);
 
   return (
     <motion.div 
@@ -33,15 +34,15 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
       className={`group cursor-pointer mb-4 bg-surface-container-low border-b border-outline pb-4 transition-colors hover:bg-surface-container-high ${className}`}
       onClick={() => onClick(sketch.id)}
     >
-      <div className="relative aspect-square md:aspect-video lg:aspect-square overflow-hidden mb-3 bg-surface-container-highest border border-outline/10">
-        <div className="w-full h-full grayscale group-hover:grayscale-0 transition-all duration-700 p5-thumbnail-container">
-          <P5Wrapper 
-            sketch={sketchFn} 
-            className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
-            cdnUrls={sketch.cdnUrls}
-            code={demoSketchCode}
-          />
-        </div>
+         <div className="relative aspect-square md:aspect-video lg:aspect-square overflow-hidden mb-0 bg-surface-container-highest border border-outline/10">
+           <div className="w-full h-full md:grayscale md:group-hover:grayscale-0 transition-all duration-700 p5-thumbnail-container">
+             <P5Wrapper 
+               sketch={sketchFn} 
+               className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
+               cdnUrls={sketch.cdnUrls}
+               code={sketch.code}
+             />
+           </div>
 
         <div className="absolute inset-0 bg-black/5 group-hover:bg-transparent transition-colors pointer-events-none" />
         
@@ -50,7 +51,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
         </div>
       </div>
       
-      <div className="flex flex-col space-y-1 px-2">
+       <div className="flex flex-col space-y-1 px-0">
         <div className="flex justify-between items-start">
           <h3 className="font-mono text-sm uppercase tracking-tight truncate max-w-[80%]">{sketch.title}</h3>
         </div>

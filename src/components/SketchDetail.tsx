@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp } from 'lucide-react';
 import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
-import { wrapSketchCode, demoSketchCode } from '../lib/sketchUtils';
+import { wrapSketchCode } from '../lib/sketchUtils';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import Markdown, { Components } from 'react-markdown';
@@ -25,19 +25,19 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
   const [reloadKey, setReloadKey] = useState(0);
   const [showCode, setShowCode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [editedCode, setEditedCode] = useState(demoSketchCode);
+  const [editedCode, setEditedCode] = useState(sketch.code ?? '');
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const [sketchFn, setSketchFn] = useState(() => 
-    wrapSketchCode(demoSketchCode)
+    sketch.code ? wrapSketchCode(sketch.code) : (p: any) => {}
   );
 
   useEffect(() => {
-    setEditedCode(demoSketchCode);
-    const newSketchFn = wrapSketchCode(demoSketchCode);
+    setEditedCode(sketch.code ?? '');
+    const newSketchFn = sketch.code ? wrapSketchCode(sketch.code) : (p: any) => {};
     setSketchFn(() => newSketchFn);
     setReloadKey(prev => prev + 1);
-  }, []);
+  }, [sketch.code]);
 
   const handleReload = useCallback(() => {
     setReloadKey(prev => prev + 1);
@@ -104,13 +104,13 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
               ref={canvasContainerRef}
               className="aspect-square bg-surface-container-highest relative overflow-hidden border border-outline/10"
             >
-               <P5Wrapper 
-                  key={reloadKey} 
-                  sketch={sketchFn} 
-                  className="w-full h-full flex items-center justify-center p5-canvas-container"
-                  cdnUrls={sketch.cdnUrls}
-                   code={demoSketchCode}
-                />
+                <P5Wrapper 
+                   key={reloadKey} 
+                   sketch={sketchFn} 
+                   className="w-full h-full flex items-center justify-center p5-canvas-container"
+                   cdnUrls={sketch.cdnUrls}
+                   code={sketch.code}
+                 />
                
                {/* Controls Overlaid on Canvas */}
                <div className="absolute bottom-6 right-6 flex space-x-2">

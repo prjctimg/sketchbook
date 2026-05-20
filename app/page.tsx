@@ -84,7 +84,7 @@ export default function Home() {
                 <div className="mb-4">
                   <span className="font-mono-sm uppercase tracking-widest opacity-40 bg-tertiary-container px-4 py-1 text-on-surface font-normal">RECENT</span>
                 </div>
-                <h2 className="font-mono text-3xl md:text-5xl font-normal editorial-headline uppercase">
+                <h2 className="font-mono text-2xl md:text-3xl font-normal editorial-headline uppercase">
                   {sketches[0].title.split(' ').slice(0, 2).join(' ')}<br />
                   {sketches[0].title.split(' ').slice(2).join(' ')}
                 </h2>

@@ -27,7 +27,7 @@ interface GistComment {
 }
 
 const GITHUB_API_BASE = 'https://api.github.com';
-const GITHUB_USER = 'prjctimg';
+const GITHUB_USER = 'skchr';
 
 async function fetchGists(): Promise<Gist[]> {
   const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`);
@@ -147,6 +147,32 @@ function extractCdnUrls(htmlContent: string): string[] {
   return cdnUrls;
 }
 
+function extractPackageNameFromCdnUrl(url: string): string | null {
+  const jsdelivrMatch = url.match(/cdn\.jsdelivr\.net\/npm\/([^@\/\s]+)/i);
+  if (jsdelivrMatch) return jsdelivrMatch[1];
+  const unpkgMatch = url.match(/unpkg\.com\/([^@\/\s]+)/i);
+  if (unpkgMatch) return unpkgMatch[1];
+  const cdnjsMatch = url.match(/cdnjs\.cloudflare\.com\/ajax\/libs\/([^\/]+)/i);
+  if (cdnjsMatch) return cdnjsMatch[1];
+  return null;
+}
+
+function extractNpmDependencies(code: string): string[] {
+  const deps: string[] = [];
+  const patterns = [
+    /^\/\/\s*npm:\s*(.+)$/im,
+    /\/\*\s*npm:\s*(.+?)\s*\*\//i,
+  ];
+  for (const pattern of patterns) {
+    const match = code.match(pattern);
+    if (match) {
+      const pkgs = match[1].split(',').map(p => p.trim()).filter(Boolean);
+      deps.push(...pkgs);
+    }
+  }
+  return [...new Set(deps)];
+}
+
 export async function fetchGistSketches(): Promise<SketchMetadata[]> {
   const gists = await fetchGists();
   
@@ -177,31 +203,45 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
       console.warn(`Failed to fetch code for gist ${gist.id}:`, e);
     }
     
-    let thumbnail = generateThumbnailFromId(gist.id);
-    if (gist.files['thumbnail.png']) {
-      thumbnail = gist.files['thumbnail.png'].raw_url;
-    } else if (gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg']) {
-      const jpgFile = gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg'];
-      thumbnail = jpgFile!.raw_url;
-    }
-    
-    validGists.push({
-      id: gist.id,
-      title: generateTitleFromDescription(gist.description, gist.id),
-      description: additionalInfo || description,
-      date: formatDate(gist.created_at),
-      tags: generateTagsFromDescription(gist.description),
-      thumbnail,
-      technicalDetails: {
-        rendering: 'CANVAS 2D',
-        dependencies: ['p5.js'],
-        fps: '60 VARIABLE',
-        size: 'DYNAMIC'
-      },
-      gistUrl: gist.html_url,
-      code,
-      cdnUrls
-    });
+     let thumbnail = generateThumbnailFromId(gist.id);
+     if (gist.files['thumbnail.png']) {
+       thumbnail = gist.files['thumbnail.png'].raw_url;
+     } else if (gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg']) {
+       const jpgFile = gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg'];
+       thumbnail = jpgFile!.raw_url;
+     }
+
+     const dependencies = ['p5.js'];
+     if (code) {
+       const npmDeps = extractNpmDependencies(code);
+       for (const dep of npmDeps) {
+         if (!dependencies.includes(dep)) dependencies.push(dep);
+       }
+     }
+     for (const url of cdnUrls) {
+       const pkgName = extractPackageNameFromCdnUrl(url);
+       if (pkgName && !dependencies.includes(pkgName)) {
+         dependencies.push(pkgName);
+       }
+     }
+
+     validGists.push({
+       id: gist.id,
+       title: generateTitleFromDescription(gist.description, gist.id),
+       description: additionalInfo || description,
+       date: formatDate(gist.created_at),
+       tags: generateTagsFromDescription(gist.description),
+       thumbnail,
+       technicalDetails: {
+         rendering: 'CANVAS 2D',
+         dependencies,
+         fps: '60 VARIABLE',
+         size: 'DYNAMIC'
+       },
+       gistUrl: gist.html_url,
+       code,
+       cdnUrls
+     });
   }
   
   return validGists;
