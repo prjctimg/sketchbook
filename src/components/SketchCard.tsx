@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
-import { wrapSketchCode } from '../lib/sketchUtils';
+import { wrapSketchCode, demoSketchCode } from '../lib/sketchUtils';
 
 interface SketchCardProps {
   sketch: SketchMetadata;
@@ -15,9 +15,9 @@ interface SketchCardProps {
 
 export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, className }) => {
   const sketchFn = useMemo(() => {
-    if (!sketch.code) return undefined;
     return (p: any) => {
-      const wrapped = wrapSketchCode(sketch.code!);
+      const code = sketch.code || demoSketchCode;
+      const wrapped = wrapSketchCode(code);
       wrapped(p);
       const originalDraw = p.draw;
       p.draw = () => {
@@ -40,7 +40,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
             sketch={sketchFn} 
             className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
             cdnUrls={sketch.cdnUrls}
-            code={sketch.code}
+            code={sketch.code || demoSketchCode}
           />
         </div>
 
