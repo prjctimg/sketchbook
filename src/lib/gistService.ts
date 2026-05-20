@@ -207,6 +207,3 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
   return validGists;
 }
 
-export function mergeSketches(gistSketches: SketchMetadata[], staticSketches: SketchMetadata[]): SketchMetadata[] {
-  return [...gistSketches, ...staticSketches];
-}

@@ -6,7 +6,6 @@ import { ArrowUpRight } from 'lucide-react';
 import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
 import { wrapSketchCode } from '../lib/sketchUtils';
-import { getDemoSketch, STATIC_SKETCHES } from '../data/sketches';
 
 interface SketchCardProps {
   sketch: SketchMetadata;
@@ -15,22 +14,18 @@ interface SketchCardProps {
 }
 
 export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, className }) => {
-  const isStatic = STATIC_SKETCHES.some(s => s.id === sketch.id);
-  
   const sketchFn = useMemo(() => {
-    return sketch.code 
-      ? wrapSketchCode(sketch.code) 
-      : getDemoSketch(sketch.id);
-  }, [sketch.code, sketch.id]);
-
-  const p5Sketch = useMemo(() => (p: any) => {
-    sketchFn(p);
-    const originalDraw = p.draw;
-    p.draw = () => {
-      if (originalDraw) originalDraw();
-      p.noLoop();
+    return (p: any) => {
+      if (!sketch.code) return;
+      const wrapped = wrapSketchCode(sketch.code);
+      wrapped(p);
+      const originalDraw = p.draw;
+      p.draw = () => {
+        if (originalDraw) originalDraw();
+        p.noLoop();
+      };
     };
-  }, [sketchFn]);
+  }, [sketch.code]);
 
   return (
     <motion.div 
@@ -42,7 +37,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
       <div className="relative aspect-square md:aspect-video lg:aspect-square overflow-hidden mb-3 bg-surface-container-highest border border-outline/10">
         <div className="w-full h-full grayscale group-hover:grayscale-0 transition-all duration-700 p5-thumbnail-container">
           <P5Wrapper 
-            sketch={p5Sketch} 
+            sketch={sketchFn} 
             className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
             cdnUrls={sketch.cdnUrls}
             code={sketch.code}
@@ -54,12 +49,6 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
         <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity z-10">
           <ArrowUpRight className="w-5 h-5" />
         </div>
-
-        {!sketch.code && isStatic && (
-           <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none">
-             <span className="font-mono text-[8px] uppercase tracking-widest">STATIC_PREVIEW_MODE</span>
-           </div>
-        )}
       </div>
       
       <div className="flex flex-col space-y-1 px-2">

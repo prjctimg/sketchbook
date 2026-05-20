@@ -1,24 +1,11 @@
-/**
- * Wraps raw p5.js code string into an instance-mode function.
- * Transforms global-mode p5 code to work with instance mode.
- */
 export const wrapSketchCode = (code: string) => {
   return (p: any) => {
     try {
-      // If code already appears to be in instance mode, evaluate directly
-      if (code.includes('p.') || code.includes('(p)') || code.includes('( p )')) {
-        const fn = new Function('p', code);
-        fn(p);
-        return;
-      }
-
-      // Global mode: execute within 'with(p)' to expose p5 instance methods as globals
       const functionBody = `
         with(p) {
           ${code}
         }
-        
-        // Bind lifecycle functions to p instance if they were defined
+
         if (typeof setup === 'function') p.setup = setup;
         if (typeof draw === 'function') p.draw = draw;
         if (typeof preload === 'function') p.preload = preload;

@@ -2,10 +2,9 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp, Play } from 'lucide-react';
+import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp } from 'lucide-react';
 import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
-import { getDemoSketch } from '../data/sketches';
 import { wrapSketchCode } from '../lib/sketchUtils';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
@@ -32,15 +31,33 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
   const [sketchFn, setSketchFn] = useState(() => 
     sketch.code 
       ? wrapSketchCode(sketch.code) 
-      : getDemoSketch(sketch.id)
+      : (p: any) => {
+          p.setup = () => {
+            p.createCanvas(400, 400);
+            p.background(240);
+            p.fill(0);
+            p.textAlign(p.CENTER, p.CENTER);
+            p.textSize(16);
+            p.text('NO_SKETCH_CODE', p.width / 2, p.height / 2);
+          };
+        }
   );
 
   useEffect(() => {
     setEditedCode(sketch.code || '');
     const newSketchFn = sketch.code 
       ? wrapSketchCode(sketch.code) 
-      : getDemoSketch(sketch.id);
-    setSketchFn(newSketchFn);
+      : (p: any) => {
+          p.setup = () => {
+            p.createCanvas(400, 400);
+            p.background(240);
+            p.fill(0);
+            p.textAlign(p.CENTER, p.CENTER);
+            p.textSize(16);
+            p.text('NO_SKETCH_CODE', p.width / 2, p.height / 2);
+          };
+        };
+    setSketchFn(() => newSketchFn);
     setReloadKey(prev => prev + 1);
   }, [sketch]);
 
@@ -68,7 +85,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
 
   const runCode = () => {
     const newSketchFn = wrapSketchCode(editedCode);
-    setSketchFn(newSketchFn);
+    setSketchFn(() => newSketchFn);
     setReloadKey(prev => prev + 1);
   };
 
