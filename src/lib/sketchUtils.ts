@@ -7,15 +7,29 @@ const LIFECYCLE_NAMES = [
   'deviceMoved', 'deviceTurned', 'deviceShaken', 'doubleClicked',
 ];
 
-export const wrapSketchCode = (code: string) => {
-  const transformed = code.replace(
-    /^[ \t]*function\s+(\w+)\s*\(/gm,
-    (_, name) => LIFECYCLE_NAMES.includes(name)
-      ? `p.${name} = function(`
-      : `var ${name} = function(`
-  );
+// Cache for transformed code and wrapped functions
+const transformCache = new Map<string, string>();
+const wrapCache = new Map<string, (p: any) => void>();
 
-  return (p: any) => {
+export const wrapSketchCode = (code: string) => {
+  // Check if we have a cached wrapped function
+  if (wrapCache.has(code)) {
+    return wrapCache.get(code)!;
+  }
+
+  // Check if we have a cached transformed code
+  let transformed = transformCache.get(code);
+  if (!transformed) {
+    transformed = code.replace(
+      /^[ \t]*function\s+(\w+)\s*\(/gm,
+      (_, name) => LIFECYCLE_NAMES.includes(name)
+        ? `p.${name} = function(`
+        : `var ${name} = function(`
+    );
+    transformCache.set(code, transformed);
+  }
+
+  const wrappedFn = (p: any) => {
     try {
       const fn = new Function('p', `with(p) { ${transformed} }`);
       fn(p);
@@ -31,6 +45,10 @@ export const wrapSketchCode = (code: string) => {
       };
     }
   };
+
+  // Cache the wrapped function
+  wrapCache.set(code, wrappedFn);
+  return wrappedFn;
 };
 
 
