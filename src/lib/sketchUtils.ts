@@ -1,66 +1,76 @@
-function exposeP5Globals(p: any) {
-  const names: string[] = [];
-  let proto = Object.getPrototypeOf(p);
-  while (proto && proto !== Object.prototype) {
-    for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key !== 'constructor' && !key.startsWith('_') && !names.includes(key)) {
-        names.push(key);
+const LIFECYCLE_NAMES = [
+  'setup', 'draw', 'preload',
+  'mousePressed', 'mouseReleased', 'mouseClicked',
+  'mouseMoved', 'mouseDragged', 'mouseWheel',
+  'keyPressed', 'keyReleased', 'keyTyped', 'windowResized',
+  'touchStarted', 'touchMoved', 'touchEnded',
+  'deviceMoved', 'deviceTurned', 'deviceShaken', 'doubleClicked',
+];
+
+export function transformToInstanceMode(code: string): string {
+  let result = '';
+  let i = 0;
+
+  while (i < code.length) {
+    let matched = false;
+
+    for (const name of LIFECYCLE_NAMES) {
+      const prefix = `function ${name}`;
+      if (code.substring(i, i + prefix.length) !== prefix) continue;
+
+      const rest = code.substring(i + prefix.length);
+      const beforeParen = rest.match(/^\s*\(/);
+      if (!beforeParen) continue;
+
+      const parenStart = i + prefix.length + beforeParen[0].length - 1;
+      const parenEnd = code.indexOf(')', parenStart);
+      if (parenEnd === -1) continue;
+      const params = code.substring(parenStart + 1, parenEnd).trim();
+      const braceStart = code.indexOf('{', parenEnd);
+      if (braceStart === -1) continue;
+
+      let depth = 1;
+      let j = braceStart + 1;
+      let inSingle = false, inDouble = false, inTemplate = false;
+      while (j < code.length && depth > 0) {
+        const ch = code[j];
+        const prev = j > 0 ? code[j - 1] : '';
+
+        if (!inDouble && !inTemplate && ch === "'" && prev !== '\\') {
+          inSingle = !inSingle;
+        } else if (!inSingle && !inTemplate && ch === '"' && prev !== '\\') {
+          inDouble = !inDouble;
+        } else if (!inSingle && !inDouble && ch === '`' && prev !== '\\') {
+          inTemplate = !inTemplate;
+        } else if (!inSingle && !inDouble && !inTemplate) {
+          if (ch === '{') depth++;
+          if (ch === '}') depth--;
+        }
+        j++;
       }
+
+      const body = code.substring(braceStart + 1, j - 1);
+      result += `p.${name} = function(${params}) { with(p) { ${body} } };`;
+      i = j;
+      matched = true;
+      break;
     }
-    proto = Object.getPrototypeOf(proto);
-  }
-  for (const key of Object.keys(p)) {
-    if (!names.includes(key)) names.push(key);
-  }
 
-  for (const name of names) {
-    const desc =
-      Object.getOwnPropertyDescriptor(p, name) ||
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(p), name);
-
-    if (!desc) {
-      (window as any)[name] = p[name];
-    } else if (typeof desc.value === 'function') {
-      (window as any)[name] = (...args: any[]) => p[name](...args);
-    } else if (desc.get) {
-      Object.defineProperty(window, name, {
-        get: () => p[name],
-        set: (v: any) => {
-          p[name] = v;
-        },
-        configurable: true,
-      });
-    } else {
-      (window as any)[name] = p[name];
+    if (!matched) {
+      result += code[i];
+      i++;
     }
   }
+
+  return result;
 }
 
 export const wrapSketchCode = (code: string) => {
+  const instanceCode = transformToInstanceMode(code);
+
   return (p: any) => {
     try {
-      exposeP5Globals(p);
-
-      const functionBody = `
-        with(p) {
-          ${code}
-        }
-
-        if (typeof setup === 'function') p.setup = setup;
-        if (typeof draw === 'function') p.draw = draw;
-        if (typeof preload === 'function') p.preload = preload;
-        if (typeof mousePressed === 'function') p.mousePressed = mousePressed;
-        if (typeof mouseReleased === 'function') p.mouseReleased = mouseReleased;
-        if (typeof mouseClicked === 'function') p.mouseClicked = mouseClicked;
-        if (typeof mouseMoved === 'function') p.mouseMoved = mouseMoved;
-        if (typeof mouseDragged === 'function') p.mouseDragged = mouseDragged;
-        if (typeof mouseWheel === 'function') p.mouseWheel = mouseWheel;
-        if (typeof keyPressed === 'function') p.keyPressed = keyPressed;
-        if (typeof keyReleased === 'function') p.keyReleased = keyReleased;
-        if (typeof keyTyped === 'function') p.keyTyped = keyTyped;
-        if (typeof windowResized === 'function') p.windowResized = windowResized;
-      `;
-      const fn = new Function('p', functionBody);
+      const fn = new Function('p', instanceCode);
       fn(p);
     } catch (e) {
       console.error('Error wrapping p5 sketch:', e);
