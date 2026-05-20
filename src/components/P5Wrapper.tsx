@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { NextReactP5Wrapper } from '@p5-wrapper/next';
 
 interface P5WrapperProps {
-  sketch: (p: any) => void;
+  sketch?: (p: any) => void;
   className?: string;
   cdnUrls?: string[];
   code?: string;
@@ -62,10 +63,8 @@ function packageToCdnUrl(pkg: string): string | null {
 }
 
 export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls = [], code }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const p5InstanceRef = useRef<any>(null);
-  const [error, setError] = useState<string | null>(null);
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setError(null);
@@ -135,42 +134,6 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
     };
   }, [cdnUrls, code]);
 
-  useEffect(() => {
-    if (!scriptsLoaded) return;
-
-    let cancelled = false;
-
-    const initP5 = async () => {
-      try {
-        const p5Module = await import('p5');
-        const P5 = p5Module.default;
-        
-        if (cancelled) return;
-        
-        if (containerRef.current) {
-          if (p5InstanceRef.current) {
-            p5InstanceRef.current.remove();
-            p5InstanceRef.current = null;
-          }
-          p5InstanceRef.current = new P5(sketch, containerRef.current);
-        }
-      } catch (e: unknown) {
-        console.error('Failed to initialize p5:', e);
-        setError(e instanceof Error ? e.message : String(e));
-      }
-    };
-
-    initP5();
-
-    return () => {
-      cancelled = true;
-      if (p5InstanceRef.current) {
-        p5InstanceRef.current.remove();
-        p5InstanceRef.current = null;
-      }
-    };
-  }, [sketch, scriptsLoaded]);
-
   if (error) {
     return (
       <div className={className}>
@@ -181,7 +144,15 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
     );
   }
 
-  return <div ref={containerRef} className={className} />;
+  if (!scriptsLoaded || !sketch) {
+    return <div className={className} />;
+  }
+
+  return (
+    <div className={className}>
+      <NextReactP5Wrapper sketch={sketch} />
+    </div>
+  );
 };
 
 function extractModuleName(url: string): string | null {
