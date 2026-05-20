@@ -1,6 +1,46 @@
+function exposeP5Globals(p: any) {
+  const names: string[] = [];
+  let proto = Object.getPrototypeOf(p);
+  while (proto && proto !== Object.prototype) {
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      if (key !== 'constructor' && !key.startsWith('_') && !names.includes(key)) {
+        names.push(key);
+      }
+    }
+    proto = Object.getPrototypeOf(proto);
+  }
+  for (const key of Object.keys(p)) {
+    if (!names.includes(key)) names.push(key);
+  }
+
+  for (const name of names) {
+    const desc =
+      Object.getOwnPropertyDescriptor(p, name) ||
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(p), name);
+
+    if (!desc) {
+      (window as any)[name] = p[name];
+    } else if (typeof desc.value === 'function') {
+      (window as any)[name] = (...args: any[]) => p[name](...args);
+    } else if (desc.get) {
+      Object.defineProperty(window, name, {
+        get: () => p[name],
+        set: (v: any) => {
+          p[name] = v;
+        },
+        configurable: true,
+      });
+    } else {
+      (window as any)[name] = p[name];
+    }
+  }
+}
+
 export const wrapSketchCode = (code: string) => {
   return (p: any) => {
     try {
+      exposeP5Globals(p);
+
       const functionBody = `
         with(p) {
           ${code}
