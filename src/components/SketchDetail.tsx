@@ -25,23 +25,19 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
   const [reloadKey, setReloadKey] = useState(0);
   const [showCode, setShowCode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [editedCode, setEditedCode] = useState(sketch.code || '');
+  const [editedCode, setEditedCode] = useState(demoSketchCode);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const [sketchFn, setSketchFn] = useState(() => 
-    sketch.code 
-      ? wrapSketchCode(sketch.code) 
-      : wrapSketchCode(demoSketchCode)
+    wrapSketchCode(demoSketchCode)
   );
 
   useEffect(() => {
-    setEditedCode(sketch.code || demoSketchCode);
-    const newSketchFn = sketch.code 
-      ? wrapSketchCode(sketch.code) 
-      : wrapSketchCode(demoSketchCode);
+    setEditedCode(demoSketchCode);
+    const newSketchFn = wrapSketchCode(demoSketchCode);
     setSketchFn(() => newSketchFn);
     setReloadKey(prev => prev + 1);
-  }, [sketch]);
+  }, []);
 
   const handleReload = useCallback(() => {
     setReloadKey(prev => prev + 1);
@@ -113,7 +109,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                   sketch={sketchFn} 
                   className="w-full h-full flex items-center justify-center p5-canvas-container"
                   cdnUrls={sketch.cdnUrls}
-                  code={editedCode}
+                   code={demoSketchCode}
                 />
                
                {/* Controls Overlaid on Canvas */}

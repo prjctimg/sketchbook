@@ -16,8 +16,7 @@ interface SketchCardProps {
 export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, className }) => {
   const sketchFn = useMemo(() => {
     return (p: any) => {
-      const code = sketch.code || demoSketchCode;
-      const wrapped = wrapSketchCode(code);
+      const wrapped = wrapSketchCode(demoSketchCode);
       wrapped(p);
       const originalDraw = p.draw;
       p.draw = () => {
@@ -25,7 +24,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
         p.noLoop();
       };
     };
-  }, [sketch.code]);
+  }, []);
 
   return (
     <motion.div 
@@ -40,7 +39,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
             sketch={sketchFn} 
             className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
             cdnUrls={sketch.cdnUrls}
-            code={sketch.code || demoSketchCode}
+            code={demoSketchCode}
           />
         </div>
 
