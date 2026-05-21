@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { motion } from 'motion/react';
-import { Menu } from 'lucide-react';
 import Link from 'next/link';
 
 export const Navbar: React.FC = () => {
@@ -19,10 +18,6 @@ export const Navbar: React.FC = () => {
       </Link>
       
       <div className="hidden md:flex items-center space-x-12">
-      </div>
-
-      <div className="md:hidden">
-        <Menu className="w-6 h-6" />
       </div>
     </nav>
   );

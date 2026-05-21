@@ -242,12 +242,11 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
          date: formatDate(gist.created_at),
          tags: generateTagsFromDescription(gist.description),
          thumbnail,
-         technicalDetails: {
-           rendering: 'CANVAS 2D',
-           dependencies,
-           fps: '60 VARIABLE',
-           size: 'DYNAMIC'
-         },
+          technicalDetails: {
+            rendering: 'CANVAS 2D',
+            dependencies,
+            size: 'DYNAMIC'
+          },
          gistUrl: gist.html_url,
          code,
          cdnUrls

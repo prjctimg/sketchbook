@@ -3,7 +3,6 @@
 
 @theme {
   --font-mono: "JetBrains Mono", monospace;
-  --font-editorial: "Courier New", Courier, monospace;
   --font-sans: "Space Grotesk", sans-serif;
 
   --color-primary: #000000;
@@ -30,9 +29,9 @@
   --color-outline: #000000;
   --color-outline-variant: #dddddd;
 
-  --radius-default: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
+  --radius-default: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
   --spacing-base: 32px;
 }
@@ -110,12 +109,17 @@ h1, h2, h3, h4, h5, h6, button, span, div {
 }
 
 @layer base {
-  * {
-    border-radius: 0 !important;
+  html {
+    font-size: 16px;
   }
   
-  /* Exception for pills if explicitly needed, but instructions say avoid */
-  .rounded-pill {
-    border-radius: 9999px !important;
+  .font-mono-xs {
+    font-size: 0.688rem;
+    line-height: 1rem;
+  }
+
+  .font-mono-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
 }

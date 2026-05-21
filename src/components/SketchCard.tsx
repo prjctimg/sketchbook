@@ -29,34 +29,32 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
 
   return (
     <motion.div 
-      whileHover={{ y: -5 }}
+      whileHover={{ y: -4 }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
-      className={`group cursor-pointer mb-4 bg-surface-container-low border-b border-outline pb-4 transition-colors hover:bg-surface-container-high ${className}`}
+      className={`group cursor-pointer mb-4 bg-surface-container-low rounded-xl shadow-sm hover:shadow-md transition-all duration-300 hover:bg-surface-container-high overflow-hidden ${className}`}
       onClick={() => onClick(sketch.id)}
     >
-         <div className="relative aspect-square md:aspect-video lg:aspect-square overflow-hidden mb-0 bg-surface-container-highest border border-outline/10">
-           <div className="w-full h-full md:grayscale md:group-hover:grayscale-0 transition-all duration-700 p5-thumbnail-container">
-             <P5Wrapper 
-               sketch={sketchFn} 
-               className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
-               cdnUrls={sketch.cdnUrls}
-               code={sketch.code}
-             />
-           </div>
-
+      <div className="relative aspect-[4/3] overflow-hidden bg-surface-container-highest">
+        <div className="w-full h-full md:grayscale md:group-hover:grayscale-0 transition-all duration-700 p5-thumbnail-container">
+          <P5Wrapper 
+            sketch={sketchFn} 
+            className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
+            cdnUrls={sketch.cdnUrls}
+            code={sketch.code}
+          />
+        </div>
         <div className="absolute inset-0 bg-black/5 group-hover:bg-transparent transition-colors pointer-events-none" />
-        
-        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-          <ArrowUpRight className="w-5 h-5" />
+        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+          <ArrowUpRight className="w-5 h-5 text-on-surface" />
         </div>
       </div>
       
-       <div className="flex flex-col space-y-1 px-0">
+      <div className="flex flex-col space-y-1 p-4">
         <div className="flex justify-between items-start">
-          <h3 className="font-mono text-sm uppercase tracking-tight truncate max-w-[80%]">{sketch.title}</h3>
+          <h3 className="font-mono text-base uppercase tracking-tight truncate max-w-[85%]">{sketch.title}</h3>
         </div>
         <div className="flex items-center space-x-2">
-          <span className="w-2 h-2 bg-primary"></span>
+          <span className="w-2 h-2 rounded-sm bg-primary shrink-0"></span>
           <span className="font-mono-xs opacity-60 uppercase tracking-widest">{sketch.date}</span>
         </div>
       </div>

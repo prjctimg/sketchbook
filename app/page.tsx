@@ -81,10 +81,10 @@ export default function Home() {
                 transition={{ delay: 0.2, duration: 0.6 }}
                 className="lg:col-span-3 space-y-8"
               >
-                <div className="mb-4">
-                  <span className="font-mono-sm uppercase tracking-widest opacity-40 bg-tertiary-container px-4 py-1 text-on-surface font-normal">RECENT</span>
+                <div className="mb-3">
+                  <span className="font-mono-xs uppercase tracking-widest opacity-40 bg-tertiary-container px-3 py-1 text-on-surface font-normal">RECENT</span>
                 </div>
-                <h2 className="font-mono text-2xl md:text-3xl font-normal editorial-headline uppercase">
+                <h2 className="font-mono text-[1.75rem] md:text-[1.75rem] font-normal editorial-headline uppercase">
                   {sketches[0].title.split(' ').slice(0, 2).join(' ')}<br />
                   {sketches[0].title.split(' ').slice(2).join(' ')}
                 </h2>

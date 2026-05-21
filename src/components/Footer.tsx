@@ -47,7 +47,7 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
         </div>
 
         {/* Build Info */}
-        <div className="font-mono text-sm tracking-tight opacity-90">
+        <div className="font-mono-sm tracking-tight opacity-90">
           build: 1760b4f
         </div>
 

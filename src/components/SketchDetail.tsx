@@ -1,14 +1,80 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp } from 'lucide-react';
+import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp, ChevronDown } from 'lucide-react';
 import { SketchMetadata } from '../types';
 import { P5Wrapper } from './P5Wrapper';
 import { wrapSketchCode } from '../lib/sketchUtils';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import Markdown, { Components } from 'react-markdown';
+
+const P5_DATA_URL = 'https://p5js.org/reference/data.json';
+
+let cachedP5Symbols: Map<string, { name: string; category: string }> | null = null;
+
+async function fetchP5Symbols(): Promise<Map<string, { name: string; category: string }>> {
+  if (cachedP5Symbols) return cachedP5Symbols;
+
+  const symbols = new Map<string, { name: string; category: string }>();
+
+  try {
+    const res = await fetch(P5_DATA_URL);
+    const data = await res.json();
+
+    // Extract classitems from the p5 class
+    const classitems: any[] = data.classes?.p5?.classitems ?? [];
+
+    // Map module names to human-readable categories
+    const categoryMap = new Map<string, string>();
+    for (const [key, mod] of Object.entries(data.modules || {})) {
+      if (typeof mod === 'object' && mod !== null) {
+        categoryMap.set(key, (mod as any).name || key);
+      }
+    }
+
+    for (const item of classitems) {
+      if (!item.name || item.access === 'private') continue;
+      const category = categoryMap.get(item.module) || item.module || 'General';
+      symbols.set(item.name, { name: item.name, category });
+    }
+
+    // Also add class names (e.g., p5.Vector, p5.Color)
+    for (const [className] of Object.entries(data.classes || {})) {
+      if (className !== 'p5' && className.startsWith('p5.')) {
+        const shortName = className.replace('p5.', '');
+        symbols.set(shortName, { name: shortName, category: 'Classes' });
+        symbols.set(className, { name: className, category: 'Classes' });
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to fetch p5 reference data:', e);
+  }
+
+  cachedP5Symbols = symbols;
+  return symbols;
+}
+
+function detectP5Symbols(code: string, symbolMap: Map<string, { name: string; category: string }>): { name: string; category: string }[] {
+  const found: { name: string; category: string }[] = [];
+  const seen = new Set<string>();
+
+  // Match all identifiers in the code
+  const allIdentifiers = code.match(/(?:p\.)?([A-Z][a-zA-Z]*|[a-z][a-zA-Z]*)\s*(?:\(|[^a-zA-Z])/g) || [];
+
+  for (const match of allIdentifiers) {
+    const name = match.replace(/^p\./, '').replace(/\s*\(?\s*$/, '').trim();
+    if (!name || name.length < 2) continue;
+    if (symbolMap.has(name) && !seen.has(name)) {
+      seen.add(name);
+      found.push(symbolMap.get(name)!);
+    }
+  }
+
+  found.sort((a, b) => a.name.localeCompare(b.name));
+  return found;
+}
 
 const markdownComponents: Components = {
   a: ({ node, ...props }) => (
@@ -24,8 +90,10 @@ interface SketchDetailProps {
 export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) => {
   const [reloadKey, setReloadKey] = useState(0);
   const [showCode, setShowCode] = useState(false);
+  const [showTechDetails, setShowTechDetails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [editedCode, setEditedCode] = useState(sketch.code ?? '');
+  const [p5Symbols, setP5Symbols] = useState<{ name: string; category: string }[]>([]);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const [sketchFn, setSketchFn] = useState(() => 
@@ -38,6 +106,32 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
     setSketchFn(() => newSketchFn);
     setReloadKey(prev => prev + 1);
   }, [sketch.code]);
+
+  // Fetch p5 reference data and detect symbols
+  useEffect(() => {
+    if (!sketch.code) return;
+    let cancelled = false;
+    (async () => {
+      const symbolMap = await fetchP5Symbols();
+      if (cancelled) return;
+      const detected = detectP5Symbols(sketch.code!, symbolMap);
+      setP5Symbols(detected);
+    })();
+    return () => { cancelled = true; };
+  }, [sketch.code]);
+
+  // Group p5 symbols by category
+  const groupedSymbols = useMemo(() => {
+    const groups = new Map<string, { name: string; category: string }[]>();
+    for (const sym of p5Symbols) {
+      const cat = sym.category || 'General';
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat)!.push(sym);
+    }
+    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [p5Symbols]);
+
+  const totalSymbols = p5Symbols.length;
 
   const handleReload = useCallback(() => {
     setReloadKey(prev => prev + 1);
@@ -203,27 +297,81 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
               </div>
             </section>
 
-            {/* Technical Details */}
-            <section className="space-y-6 pt-6 border-t border-outline/10">
-              <span className="font-mono-xs uppercase tracking-widest opacity-40 block">TECHNICAL DETAILS</span>
-              <div className="grid grid-cols-2 gap-y-6">
-                <div>
-                  <span className="font-mono-xs uppercase tracking-widest opacity-40 block">RENDERING</span>
-                  <span className="font-mono-sm">{sketch.technicalDetails.rendering}</span>
-                </div>
-                <div>
-                  <span className="font-mono-xs uppercase tracking-widest opacity-40 block">FPS</span>
-                  <span className="font-mono-sm">{sketch.technicalDetails.fps}</span>
-                </div>
-                <div>
-                  <span className="font-mono-xs uppercase tracking-widest opacity-40 block">DEPENDENCIES</span>
-                  <span className="font-mono-sm">{sketch.technicalDetails.dependencies.join(', ')}</span>
-                </div>
-                <div>
-                  <span className="font-mono-xs uppercase tracking-widest opacity-40 block">SIZE</span>
-                  <span className="font-mono-sm">{sketch.technicalDetails.size}</span>
-                </div>
-              </div>
+            {/* Technical Details - Collapsible */}
+            <section className="pt-6 border-t border-outline/10">
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setShowTechDetails(!showTechDetails)}
+                className="w-full flex items-center justify-between py-2 group"
+              >
+                <span className="font-mono-xs uppercase tracking-widest opacity-40 group-hover:opacity-60 transition-opacity">
+                  TECHNICAL DETAILS
+                  {totalSymbols > 0 && (
+                    <span className="ml-2 font-mono-xs opacity-40">{totalSymbols} symbols</span>
+                  )}
+                </span>
+                <motion.div
+                  animate={{ rotate: showTechDetails ? 180 : 0 }}
+                  transition={{ duration: 0.3, ease: 'easeInOut' }}
+                >
+                  <ChevronDown className="w-4 h-4 opacity-40" />
+                </motion.div>
+              </motion.button>
+
+              <AnimatePresence initial={false}>
+                {showTechDetails && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-4 space-y-6">
+                      <div className="grid grid-cols-2 gap-y-5">
+                        <div>
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">RENDERING</span>
+                          <span className="font-mono-sm">{sketch.technicalDetails.rendering}</span>
+                        </div>
+                        <div>
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">DEPENDENCIES</span>
+                          <span className="font-mono-sm">{sketch.technicalDetails.dependencies.join(', ')}</span>
+                        </div>
+                        <div>
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">SIZE</span>
+                          <span className="font-mono-sm">{sketch.technicalDetails.size}</span>
+                        </div>
+                      </div>
+
+                      {groupedSymbols.length > 0 && (
+                        <div className="border-t border-outline/10 pt-5">
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-3">P5 SYMBOLS USED</span>
+                          <div className="space-y-3">
+                            {groupedSymbols.map(([category, symbols]) => (
+                              <div key={category}>
+                                <span className="font-mono-xs uppercase tracking-widest opacity-30 block mb-1.5">{category}</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {symbols.map((sym) => (
+                                    <a
+                                      key={sym.name}
+                                      href={`https://p5js.org/reference/#/p5/${sym.name}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-mono-xs px-2 py-1 bg-surface-container-highest hover:bg-primary-container hover:text-primary transition-colors rounded"
+                                    >
+                                      {sym.name}
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </section>
 
             <section className="space-y-3 pt-6 border-t border-outline/10">

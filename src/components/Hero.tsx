@@ -12,7 +12,7 @@ export const Hero: React.FC = () => {
         transition={{ duration: 0.8, ease: "easeOut" }}
         className="max-w-7xl mx-auto"
       >
-        <p className="font-mono text-xl md:text-2xl text-on-surface leading-relaxed max-w-4xl mb-6 opacity-80">
+        <p className="font-mono text-[1.5rem] leading-relaxed max-w-4xl mb-6 opacity-80">
           Exploration of computational visual systems and algorithmic monographs. A structured archive of p5.js artifacts and generative experiments.
         </p>
       </motion.div>
