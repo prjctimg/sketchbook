@@ -10,7 +10,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
   return (
-    <footer className="px-base py-16 md:py-24 bg-surface text-on-surface border-t border-outline-variant">
+    <footer className="px-base py-16 md:py-24 bg-surface text-on-surface border-t border-outline/10 rounded-t-xl">
       <div className="max-w-7xl mx-auto flex flex-col items-center space-y-8">
         {/* Theme Toggle (Adaptive Style) */}
         <div className="flex bg-surface-container-highest border border-outline-variant p-1 rounded-full relative">

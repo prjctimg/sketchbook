@@ -73,7 +73,7 @@ export default function Home() {
         <Hero />
 
         {sketches.length > 0 && (
-          <section className="bg-surface-container-low px-base py-24 md:px-base lg:px-base mb-12 overflow-hidden border-b border-outline">
+          <section className="bg-surface-container-low px-base py-24 md:px-base lg:px-base mb-12 overflow-hidden border-b border-outline/10">
             <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-24 items-center">
               <motion.div 
                 initial={{ opacity: 0, x: -20 }}
@@ -82,9 +82,9 @@ export default function Home() {
                 className="lg:col-span-3 space-y-8"
               >
                 <div className="mb-3">
-                  <span className="font-mono-xs uppercase tracking-widest opacity-40 bg-tertiary-container px-3 py-1 text-on-surface font-normal">RECENT</span>
+                  <span className="font-mono-sm uppercase tracking-widest opacity-40 bg-tertiary-container px-3 py-1 text-on-surface font-normal rounded-lg">RECENT</span>
                 </div>
-                <h2 className="font-mono text-[1.75rem] md:text-[1.75rem] font-normal editorial-headline uppercase">
+                <h2 className="font-mono text-[2rem] md:text-[2rem] font-normal editorial-headline uppercase">
                   {sketches[0].title.split(' ').slice(0, 2).join(' ')}<br />
                   {sketches[0].title.split(' ').slice(2).join(' ')}
                 </h2>
@@ -92,7 +92,7 @@ export default function Home() {
                   whileHover={{ x: 10 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => handleSketchClick(sketches[0].id)}
-                  className="bg-primary text-on-primary font-mono-sm uppercase tracking-widest px-10 py-4 transition-opacity hover:opacity-90"
+                  className="bg-primary text-on-primary font-mono-sm uppercase tracking-widest px-10 py-4 rounded-lg transition-opacity hover:opacity-90"
                 >
                   Preview
                 </motion.button>
@@ -101,7 +101,7 @@ export default function Home() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.3, duration: 0.6 }}
-                className="lg:col-span-2 relative aspect-square border border-outline flex items-center justify-center overflow-hidden"
+                className="lg:col-span-2 relative rounded-xl overflow-hidden"
               >
                 <SketchCard sketch={sketches[0]} onClick={handleSketchClick} className="w-full h-full !mb-0 border-none pb-0" />
               </motion.div>
@@ -171,7 +171,7 @@ export default function Home() {
                   ))}
                 </>
               ) : (
-                <div className="col-span-12 py-32 text-center border border-outline/20">
+                <div className="col-span-12 py-32 text-center border border-outline/20 rounded-xl">
                   <span className="font-mono text-xs opacity-40 uppercase tracking-widest">No active gists extracted.</span>
                 </div>
               )}

@@ -155,6 +155,17 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
+  // Allow page scrolling over the canvas
+  useEffect(() => {
+    const container = canvasContainerRef.current;
+    if (!container) return;
+    const canvas = container.querySelector<HTMLCanvasElement>('canvas.p5Canvas');
+    if (!canvas) return;
+    const handler = (e: WheelEvent) => e.stopImmediatePropagation();
+    canvas.addEventListener('wheel', handler, { capture: true, passive: true });
+    return () => canvas.removeEventListener('wheel', handler, { capture: true } as any);
+  }, [reloadKey]);
+
   const runCode = () => {
     const newSketchFn = wrapSketchCode(editedCode);
     setSketchFn(() => newSketchFn);
@@ -168,7 +179,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
         <div className="md:w-1/12 mb-8 md:mb-0">
           <button 
             onClick={onBack}
-            className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity"
+            className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity rounded-lg"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Gallery</span>
@@ -196,7 +207,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
           <div className="lg:col-span-8 space-y-4">
             <div 
               ref={canvasContainerRef}
-              className="aspect-square bg-surface-container-highest relative overflow-hidden border border-outline/10"
+              className="aspect-square bg-surface-container-highest relative overflow-hidden rounded-xl shadow-sm"
             >
                 <P5Wrapper 
                    key={reloadKey} 
@@ -210,14 +221,14 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                <div className="absolute bottom-6 right-6 flex space-x-2">
                  <button 
                    onClick={handleReload}
-                   className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest transition-colors hover:bg-surface-container-high"
-                 >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>Reload</span>
-                 </button>
-                 <button 
-                   onClick={toggleFullscreen}
-                   className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest transition-colors hover:bg-surface-container-high"
+                    className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
+                  >
+                     <RotateCcw className="w-4 h-4" />
+                     <span>Reload</span>
+                  </button>
+                  <button 
+                    onClick={toggleFullscreen}
+                    className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
                  >
                     {isFullscreen ? (
                       <>
@@ -245,7 +256,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: 0.5, ease: [0.19, 1, 0.22, 1] }}
-                  className="border border-outline/10 bg-surface-container overflow-hidden"
+                  className="border border-outline/10 bg-surface-container overflow-hidden rounded-xl"
                 >
                   <div className="flex justify-between items-center px-4 py-3 border-b border-outline/10 bg-surface-container">
                     <div className="flex items-center space-x-3">
@@ -290,7 +301,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
           <div className="lg:col-span-4 space-y-12">
             <section>
               <div className="mb-4">
-                <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-2 py-1">About the sketch</span>
+                <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-3 py-1 rounded-lg">About the sketch</span>
               </div>
               <div className="font-mono leading-relaxed opacity-80 text-justify">
                 <Markdown components={markdownComponents}>{sketch.description}</Markdown>
@@ -379,7 +390,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => sketch.gistUrl && window.open(sketch.gistUrl, '_blank')}
-                className="w-full bg-primary text-on-primary font-mono-sm uppercase tracking-widest py-4 transition-opacity hover:opacity-90 flex items-center justify-center space-x-2"
+                className="w-full bg-primary text-on-primary font-mono-sm uppercase tracking-widest py-4 rounded-lg transition-opacity hover:opacity-90 flex items-center justify-center space-x-2"
               >
                 <Github size={16} />
                 <span>Source</span>
@@ -388,7 +399,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowCode(!showCode)}
-                className={`w-full font-mono-sm uppercase tracking-widest py-4 transition-all flex items-center justify-center space-x-2 border ${
+                className={`w-full font-mono-sm uppercase tracking-widest py-4 rounded-lg transition-all flex items-center justify-center space-x-2 border ${
                   showCode 
                     ? 'bg-on-surface text-surface border-on-surface' 
                     : 'bg-transparent text-on-surface border-outline hover:bg-on-surface hover:text-surface'

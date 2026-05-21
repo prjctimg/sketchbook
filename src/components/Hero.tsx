@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 
 export const Hero: React.FC = () => {
   return (
-    <header className="px-base py-16 md:px-base lg:px-base mb-12 border-b border-outline">
+    <header className="px-base py-16 md:px-base lg:px-base mb-12 border-b border-outline/10 rounded-b-xl">
       <motion.div 
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}

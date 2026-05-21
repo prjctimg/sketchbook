@@ -122,4 +122,8 @@ h1, h2, h3, h4, h5, h6, button, span, div {
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+
+  .p5Canvas {
+    touch-action: pan-y pinch-zoom !important;
+  }
 }

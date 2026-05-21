@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 export const Navbar: React.FC = () => {
   return (
-    <nav className="flex justify-between items-center w-full px-base h-20 bg-surface-container-low sticky top-0 z-50">
+    <nav className="flex justify-between items-center w-full px-base h-20 bg-surface-container-low sticky top-0 z-50 shadow-sm rounded-b-xl">
       <Link href="/">
         <motion.div 
           whileHover={{ scale: 1.05 }}
@@ -16,9 +16,6 @@ export const Navbar: React.FC = () => {
           skchbk
         </motion.div>
       </Link>
-      
-      <div className="hidden md:flex items-center space-x-12">
-      </div>
     </nav>
   );
 };
