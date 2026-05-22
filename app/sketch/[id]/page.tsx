@@ -50,7 +50,7 @@ export default function SketchPage() {
           onClick={() => router.push('/')}
           className="font-mono-sm uppercase tracking-widest px-6 py-3 bg-primary text-on-primary transition-opacity hover:opacity-90"
         >
-          Back to Gallery
+          Back
         </button>
       </div>
     );

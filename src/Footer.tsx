@@ -14,30 +14,30 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
       <div className="max-w-7xl mx-auto flex flex-col items-center space-y-8">
         {/* Theme Toggle (Adaptive Style) */}
         <div className="flex bg-surface-container-highest border border-outline-variant p-1 rounded-full relative">
-          <button 
+          <button
             onClick={() => setTheme('system')}
             className={`relative z-10 p-2 rounded-full transition-colors duration-200 ${theme === 'system' ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'}`}
             title="System"
           >
             <Monitor size={16} />
           </button>
-          <button 
+          <button
             onClick={() => setTheme('dark')}
             className={`relative z-10 p-2 rounded-full transition-colors duration-200 ${theme === 'dark' ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'}`}
             title="Dark"
           >
             <Moon size={16} />
           </button>
-          <button 
+          <button
             onClick={() => setTheme('light')}
             className={`relative z-10 p-2 rounded-full transition-colors duration-200 ${theme === 'light' ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'}`}
             title="Light"
           >
             <Sun size={16} />
           </button>
-          
+
           {/* Active Indicator Backdrop */}
-          <div 
+          <div
             className="absolute top-1 bottom-1 bg-surface-container-low border border-outline-variant rounded-full transition-all duration-200 ease-out z-0"
             style={{
               width: '32px',
@@ -53,10 +53,10 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
 
         {/* Copyright Line */}
         <div className="flex items-center space-x-2 font-mono text-xs opacity-70 uppercase tracking-widest">
-          <a href="#" className="hover:text-primary transition-colors">What's a sketchbook</a>
+          <a href="https://prjctimg.me/blg/on-keeping-a-sketchbook" className="hover:text-primary transition-colors">What's a sketchbook ?</a>
           <span>·</span>
-          <span>© 2026,</span>
-          <a href="#" className="hover:text-primary transition-colors">
+          <span>© {new Date().getFullYear()},</span>
+          <a href="https://github.com/skchr" className="hover:text-primary transition-colors">
             <Github size={14} />
           </a>
         </div>

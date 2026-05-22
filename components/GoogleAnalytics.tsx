@@ -24,13 +24,13 @@ export function GoogleAnalytics() {
               cookie_domain: 'prjctimg.me',
               cookie_flags: 'SameSite=Lax; Secure',
               linker: {
-                domains: ['prjctimg.me', 'blg.prjctimg.me', 'grdn.prjctimg.me', 
-                          'dvlg.prjctimg.me', 'stats.prjctimg.me', 'skchbk.prjctimg.me'],
+                domains: ['prjctimg.me',  'grdn.prjctimg.me', 
+                            'skchbk.prjctimg.me'],
                 accept_incoming: true,
                 decorate_forms: true
               },
               anonymize_ip: true,
-              allow_google_signals: false
+              allow_google_signals: true
             });
           `,
         }}

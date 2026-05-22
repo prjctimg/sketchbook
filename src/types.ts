@@ -8,7 +8,6 @@ export interface SketchMetadata {
   technicalDetails: {
     rendering: string;
     dependencies: string[];
-    size: string;
   };
   gistUrl?: string;
   code?: string;

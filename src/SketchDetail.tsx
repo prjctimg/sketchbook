@@ -96,13 +96,13 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
   const [p5Symbols, setP5Symbols] = useState<{ name: string; category: string }[]>([]);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
-  const [sketchFn, setSketchFn] = useState(() => 
-    sketch.code ? wrapSketchCode(sketch.code) : (p: any) => {}
+  const [sketchFn, setSketchFn] = useState(() =>
+    sketch.code ? wrapSketchCode(sketch.code) : (p: any) => { }
   );
 
   useEffect(() => {
     setEditedCode(sketch.code ?? '');
-    const newSketchFn = sketch.code ? wrapSketchCode(sketch.code) : (p: any) => {};
+    const newSketchFn = sketch.code ? wrapSketchCode(sketch.code) : (p: any) => { };
     setSketchFn(() => newSketchFn);
     setReloadKey(prev => prev + 1);
   }, [sketch.code]);
@@ -177,7 +177,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
       <div className="px-base py-8 flex flex-col md:flex-row md:items-start max-w-[1600px] mx-auto">
         {/* Sidebar / Back link */}
         <div className="md:w-1/12 mb-8 md:mb-0">
-          <button 
+          <button
             onClick={onBack}
             className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity rounded-lg"
           >
@@ -189,69 +189,66 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
         {/* Main Content Area */}
         <div className="md:w-11/12 grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* Header */}
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             className="lg:col-span-8 flex justify-between items-end mb-4 border-b border-outline/10 pb-4"
           >
-            <h2 className="font-mono text-4xl lg:text-5xl font-medium tracking-tighter uppercase">{sketch.title}</h2>
+            <h2 className="font-mono text-2xl lg:text-4xl font-medium tracking-tighter uppercase">{sketch.title}</h2>
             <div className="text-right">
-               <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-1">PUBLISHED</span>
-               <span className="font-mono-sm font-medium">{sketch.date}</span>
+              <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-1">sketched on</span>
+              <span className="font-mono-sm font-medium">{sketch.date}</span>
             </div>
           </motion.div>
-          
+
           <div className="lg:col-span-4 hidden lg:block" />
 
           {/* Sketch Canvas Container */}
           <div className="lg:col-span-8 space-y-4">
-            <div 
+            <div
               ref={canvasContainerRef}
               className="aspect-square bg-surface-container-highest relative overflow-hidden rounded-xl shadow-sm"
             >
-                <P5Wrapper 
-                   key={reloadKey} 
-                   sketch={sketchFn} 
-                   className="w-full h-full flex items-center justify-center p5-canvas-container"
-                   cdnUrls={sketch.cdnUrls}
-                   code={sketch.code}
-                 />
-               
-               {/* Controls Overlaid on Canvas */}
-               <div className="absolute bottom-6 right-6 flex space-x-2">
-                 <button 
-                   onClick={handleReload}
-                    className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
-                  >
-                     <RotateCcw className="w-4 h-4" />
-                     <span>Reload</span>
-                  </button>
-                  <button 
-                    onClick={toggleFullscreen}
-                    className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
-                 >
-                    {isFullscreen ? (
-                      <>
-                        <Minimize2 className="w-4 h-4" />
-                        <span>Minimize</span>
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="w-4 h-4" />
-                        <span>Fullscreen</span>
-                      </>
-                    )}
-                 </button>
-               </div>
-            </div>
-            <div className="flex justify-end font-mono-xs uppercase tracking-widest opacity-40 px-2">
-               <span>Interaction: Mouse Move / Click</span>
+              <P5Wrapper
+                key={reloadKey}
+                sketch={sketchFn}
+                className="w-full h-full flex items-center justify-center p5-canvas-container"
+                cdnUrls={sketch.cdnUrls}
+                code={sketch.code}
+              />
+
+              {/* Controls Overlaid on Canvas */}
+              <div className="absolute bottom-6 right-6 flex space-x-2">
+                <button
+                  onClick={handleReload}
+                  className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  onClick={toggleFullscreen}
+                  className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
+                >
+                  {isFullscreen ? (
+                    <>
+                      <Minimize2 className="w-4 h-4" />
+                      <span>Minimize</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-4 h-4" />
+                      <span>Fullscreen</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* In-page Code Viewer with CodeMirror */}
             <AnimatePresence>
               {showCode && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
@@ -260,16 +257,15 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                 >
                   <div className="flex justify-between items-center px-4 py-3 border-b border-outline/10 bg-surface-container">
                     <div className="flex items-center space-x-3">
-                      <span className="font-mono-sm uppercase tracking-widest opacity-60">Source Artifact</span>
+                      <span className="font-mono-sm uppercase tracking-widest opacity-60">Source</span>
                       <span className="font-mono-xs uppercase tracking-widest opacity-40">|</span>
-                      <span className="font-mono-xs uppercase tracking-widest opacity-40">Editable</span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <button 
+                      <button
                         onClick={runCode}
                         className="font-mono-xs uppercase tracking-widest px-3 py-1.5 bg-primary text-on-primary transition-colors hover:bg-primary/90"
                       >
-                        Run
+                        Play
                       </button>
                       <button onClick={() => setShowCode(false)} className="opacity-40 hover:opacity-100 transition-opacity">
                         <ChevronUp size={18} />
@@ -301,7 +297,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
           <div className="lg:col-span-4 space-y-12">
             <section>
               <div className="mb-4">
-                <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-3 py-1 rounded-lg">About the sketch</span>
+                <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-3 py-1 rounded-lg">Description</span>
               </div>
               <div className="font-mono leading-relaxed opacity-80 text-justify">
                 <Markdown components={markdownComponents}>{sketch.description}</Markdown>
@@ -316,7 +312,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                 className="w-full flex items-center justify-between py-2 group"
               >
                 <span className="font-mono-xs uppercase tracking-widest opacity-40 group-hover:opacity-60 transition-opacity">
-                  TECHNICAL DETAILS
+
                   {totalSymbols > 0 && (
                     <span className="ml-2 font-mono-xs opacity-40">{totalSymbols} symbols</span>
                   )}
@@ -341,22 +337,18 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                     <div className="pt-4 space-y-6">
                       <div className="grid grid-cols-2 gap-y-5">
                         <div>
-                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">RENDERING</span>
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">Rendering mode</span>
                           <span className="font-mono-sm">{sketch.technicalDetails.rendering}</span>
                         </div>
                         <div>
-                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">DEPENDENCIES</span>
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">Uses</span>
                           <span className="font-mono-sm">{sketch.technicalDetails.dependencies.join(', ')}</span>
-                        </div>
-                        <div>
-                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block">SIZE</span>
-                          <span className="font-mono-sm">{sketch.technicalDetails.size}</span>
                         </div>
                       </div>
 
                       {groupedSymbols.length > 0 && (
                         <div className="border-t border-outline/10 pt-5">
-                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-3">P5 SYMBOLS USED</span>
+                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-3">Symbols</span>
                           <div className="space-y-3">
                             {groupedSymbols.map(([category, symbols]) => (
                               <div key={category}>
@@ -386,7 +378,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
             </section>
 
             <section className="space-y-3 pt-6 border-t border-outline/10">
-              <motion.button 
+              <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => sketch.gistUrl && window.open(sketch.gistUrl, '_blank')}
@@ -395,18 +387,17 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
                 <Github size={16} />
                 <span>Source</span>
               </motion.button>
-              <motion.button 
+              <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setShowCode(!showCode)}
-                className={`w-full font-mono-sm uppercase tracking-widest py-4 rounded-lg transition-all flex items-center justify-center space-x-2 border ${
-                  showCode 
-                    ? 'bg-on-surface text-surface border-on-surface' 
-                    : 'bg-transparent text-on-surface border-outline hover:bg-on-surface hover:text-surface'
-                }`}
+                className={`w-full font-mono-sm uppercase tracking-widest py-4 rounded-lg transition-all flex items-center justify-center space-x-2 border ${showCode
+                  ? 'bg-on-surface text-surface border-on-surface'
+                  : 'bg-transparent text-on-surface border-outline hover:bg-on-surface hover:text-surface'
+                  }`}
               >
                 <CodeIcon size={16} />
-                <span>{showCode ? 'Hide Code' : 'View Code'}</span>
+                <span>{showCode ? 'Hide' : 'View'}</span>
               </motion.button>
             </section>
           </div>

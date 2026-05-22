@@ -17,18 +17,18 @@ const knownModuleExports: Record<string, any> = {
 
 function parseCdnPackagesFromCode(code: string): string[] {
   if (!code) return [];
-  
+
   const packages: string[] = [];
   const lines = code.split('\n');
-  
-  const npmCommentPatterns = [
-    /^\/\/\s*npm:\s*(.+)$/i,
-    /^\/\*\s*npm:\s*(.+?)\s*\*\/$/i,
+
+  const depsPattern = [
+    /^\/\/\s*deps:\s*(.+)$/i,
+    /^\/\*\s*deps:\s*(.+?)\s*\*\/$/i,
   ];
-  
+
   for (const line of lines) {
     const trimmed = line.trim();
-    for (const pattern of npmCommentPatterns) {
+    for (const pattern of depsPattern) {
       const match = trimmed.match(pattern);
       if (match) {
         const pkgs = match[1].split(',').map(p => p.trim()).filter(Boolean);
@@ -36,29 +36,29 @@ function parseCdnPackagesFromCode(code: string): string[] {
       }
     }
   }
-  
+
   return [...new Set(packages)];
 }
 
 function packageToCdnUrl(pkg: string): string | null {
   const jsdelivr = `https://cdn.jsdelivr.net/npm/${pkg}`;
   const unpkg = `https://unpkg.com/${pkg}`;
-  
+
   const knownPackages: Record<string, string> = {
     'd3': 'https://cdn.jsdelivr.net/npm/d3@7',
     'd3-delaunay': 'https://cdn.jsdelivr.net/npm/d3-delaunay@6',
     'lodash': 'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js',
     'jquery': 'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js',
   };
-  
+
   if (knownPackages[pkg]) {
     return knownPackages[pkg];
   }
-  
+
   if (pkg.includes('/')) {
     return jsdelivr;
   }
-  
+
   return unpkg;
 }
 
@@ -74,17 +74,17 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
       const externalUrls = cdnUrls.filter(
         url => !url.includes('p5.js') && !url.includes('p5.min.js')
       );
-      
+
       const codePackages = code ? parseCdnPackagesFromCode(code) : [];
       const codeCdnUrls = codePackages
         .map(pkg => packageToCdnUrl(pkg))
         .filter((url): url is string => url !== null);
-      
+
       const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls])];
 
       for (const url of allCdnUrls) {
         if (cancelled) return;
-        
+
         if (!document.querySelector(`script[src="${url}"]`)) {
           try {
             await new Promise<void>((resolve, reject) => {
@@ -116,7 +116,7 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
           }
         }
       }
-      
+
       if (!cancelled) {
         setScriptsLoaded(true);
       }
@@ -160,16 +160,16 @@ function extractModuleName(url: string): string | null {
     /cdn\.jsdelivr\.net\/npm\/([@a-z0-9-]+)/i,
     /unpkg\.com\/([@a-z0-9-]+)/i,
   ];
-  
+
   for (const pattern of patterns) {
     const match = url.match(pattern);
     if (match) {
       return match[1];
     }
   }
-  
+
   if (url.includes('d3-delaunay')) return 'd3-delaunay';
   if (url.includes('d3.')) return 'd3';
-  
+
   return null;
 }

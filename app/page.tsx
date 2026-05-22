@@ -8,7 +8,7 @@ import { Hero } from '@/src/components/Hero';
 import { SketchCard } from '@/src/components/SketchCard';
 import { getSketches } from '@/src/data/sketches';
 import { SketchMetadata } from '@/src/types';
-import { Footer } from '@/src/components/Footer';
+import { Footer } from '@/src/Footer';
 
 export default function Home() {
   const router = useRouter();
@@ -75,7 +75,7 @@ export default function Home() {
         {sketches.length > 0 && (
           <section className="bg-surface-container-low px-base py-24 md:px-base lg:px-base mb-12 overflow-hidden border-b border-outline/10">
             <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-24 items-center">
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.2, duration: 0.6 }}
@@ -88,7 +88,7 @@ export default function Home() {
                   {sketches[0].title.split(' ').slice(0, 2).join(' ')}<br />
                   {sketches[0].title.split(' ').slice(2).join(' ')}
                 </h2>
-                <motion.button 
+                <motion.button
                   whileHover={{ x: 10 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => handleSketchClick(sketches[0].id)}
@@ -97,7 +97,7 @@ export default function Home() {
                   Preview
                 </motion.button>
               </motion.div>
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.3, duration: 0.6 }}
@@ -114,12 +114,12 @@ export default function Home() {
             <div className="flex justify-between items-center mb-10 border-b border-outline/10 pb-6">
               <h3 className="font-mono text-sm uppercase tracking-widest opacity-60">Gallery</h3>
               {syncing && (
-                <motion.span 
+                <motion.span
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   className="font-mono text-xs uppercase tracking-widest opacity-40 animate-pulse"
                 >
-                  Syncing GitHub Node...
+                  Syncing with GitHub...
                 </motion.span>
               )}
             </div>
@@ -127,19 +127,19 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
               {sketches.length > 0 ? (
                 <>
-                  <motion.div 
+                  <motion.div
                     layout
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 }}
                     className="md:col-span-8"
                   >
-                    <SketchCard 
-                      sketch={sketches[0]} 
-                      onClick={handleSketchClick} 
+                    <SketchCard
+                      sketch={sketches[0]}
+                      onClick={handleSketchClick}
                     />
                   </motion.div>
-                  <motion.div 
+                  <motion.div
                     layout
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -147,23 +147,23 @@ export default function Home() {
                     className="md:col-span-4 flex flex-col justify-end pb-8"
                   >
                     {sketches[1] && (
-                      <SketchCard 
-                        sketch={sketches[1]} 
-                        onClick={handleSketchClick} 
+                      <SketchCard
+                        sketch={sketches[1]}
+                        onClick={handleSketchClick}
                       />
                     )}
                   </motion.div>
-                  
+
                   {sketches.slice(2).map((sketch, idx) => (
-                    <motion.div 
+                    <motion.div
                       layout
-                      key={sketch.id} 
+                      key={sketch.id}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 0.1 * (idx % 3 + 1) }}
                       className="md:col-span-4"
                     >
-                      <SketchCard 
+                      <SketchCard
                         sketch={sketch}
                         onClick={handleSketchClick}
                       />
@@ -172,7 +172,7 @@ export default function Home() {
                 </>
               ) : (
                 <div className="col-span-12 py-32 text-center border border-outline/20 rounded-xl">
-                  <span className="font-mono text-xs opacity-40 uppercase tracking-widest">No active gists extracted.</span>
+                  <span className="font-mono text-xs opacity-40 uppercase tracking-widest">No active gists.</span>
                 </div>
               )}
             </div>
