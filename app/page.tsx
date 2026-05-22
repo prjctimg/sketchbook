@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { Navbar } from '@/src/components/Navbar';
-import { Hero } from '@/src/components/Hero';
-import { SketchCard } from '@/src/components/SketchCard';
+import { Navbar } from '@/src/Navbar';
+import { Hero } from '@/src/Hero';
+import { SketchCard } from '@/src/SketchCard';
 import { getSketches } from '@/src/data/sketches';
 import { SketchMetadata } from '@/src/types';
 import { Footer } from '@/src/Footer';

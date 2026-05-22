@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { SketchDetail } from '@/src/components/SketchDetail';
+import { SketchDetail } from '@/src/SketchDetail';
 import { getSketches } from '@/src/data/sketches';
 import { SketchMetadata } from '@/src/types';
 
