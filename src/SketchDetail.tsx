@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp, ChevronDown } from 'lucide-react';
-import { SketchMetadata } from '../types';
+import { SketchMetadata } from './types';
 import { P5Wrapper } from './P5Wrapper';
-import { wrapSketchCode } from '../lib/sketchUtils';
+import { wrapSketchCode } from './lib/sketchUtils';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import Markdown, { Components } from 'react-markdown';
