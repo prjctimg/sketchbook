@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { NextReactP5Wrapper } from '@p5-wrapper/next';
+import { Delaunay } from 'd3-delaunay';
 
 interface P5WrapperProps {
   sketch?: (p: any) => void;
@@ -35,13 +36,16 @@ function parseCdnPackagesFromCode(code: string): string[] {
   return [...new Set(packages)];
 }
 
+const bundledPackages: Record<string, () => void> = {
+  'd3-delaunay': () => { (window as any).Delaunay = Delaunay; },
+};
+
 function packageToCdnUrl(pkg: string): string | null {
   const jsdelivr = `https://cdn.jsdelivr.net/npm/${pkg}`;
   const unpkg = `https://unpkg.com/${pkg}`;
 
   const knownPackages: Record<string, string> = {
     'd3': 'https://cdn.jsdelivr.net/npm/d3@7',
-    'd3-delaunay': 'https://cdn.jsdelivr.net/npm/d3-delaunay@6',
     'lodash': 'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js',
     'jquery': 'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js',
   };
@@ -64,9 +68,17 @@ export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: 
     );
 
     const codePackages = code ? parseCdnPackagesFromCode(code) : [];
-    const codeCdnUrls = codePackages
+
+    const cdnPackages = codePackages.filter(pkg => !bundledPackages[pkg]);
+    const codeCdnUrls = cdnPackages
       .map(pkg => packageToCdnUrl(pkg))
       .filter((url): url is string => url !== null);
+
+    for (const pkg of codePackages) {
+      if (bundledPackages[pkg]) {
+        bundledPackages[pkg]();
+      }
+    }
 
     const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls])];
 
