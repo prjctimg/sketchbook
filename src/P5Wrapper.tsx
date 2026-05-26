@@ -62,7 +62,7 @@ function packageToCdnUrl(pkg: string): string | null {
   return unpkg;
 }
 
-export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls = [], code }) => {
+export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: P5WrapperProps) => {
   const [scriptsLoaded, setScriptsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,7 +153,7 @@ export const P5Wrapper: React.FC<P5WrapperProps> = ({ sketch, className, cdnUrls
       <NextReactP5Wrapper sketch={sketch} />
     </div>
   );
-};
+});
 
 function extractModuleName(url: string): string | null {
   const patterns = [

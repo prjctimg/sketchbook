@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { SketchDetail } from '@/src/SketchDetail';
 import { getSketches } from '@/src/data/sketches';
@@ -11,6 +11,7 @@ export default function SketchPage() {
   const router = useRouter();
   const [sketch, setSketch] = useState<SketchMetadata | null>(null);
   const [loading, setLoading] = useState(true);
+  const [allSketches, setAllSketches] = useState<SketchMetadata[]>([]);
 
   const id = params.id as string;
 
@@ -18,8 +19,9 @@ export default function SketchPage() {
     async function loadSketch() {
       setLoading(true);
       try {
-        const allSketches = await getSketches();
-        const found = allSketches.find(s => s.id === id);
+        const all = await getSketches();
+        setAllSketches(all);
+        const found = all.find(s => s.id === id);
         setSketch(found || null);
       } catch (e) {
         console.error('Failed to load sketch:', e);
@@ -30,9 +32,23 @@ export default function SketchPage() {
     loadSketch();
   }, [id]);
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     router.push('/');
-  };
+  }, [router]);
+
+  const handlePrev = useCallback(() => {
+    const idx = allSketches.findIndex(s => s.id === id);
+    if (idx > 0) router.push(`/sketch/${allSketches[idx - 1].id}`);
+  }, [allSketches, id, router]);
+
+  const handleNext = useCallback(() => {
+    const idx = allSketches.findIndex(s => s.id === id);
+    if (idx < allSketches.length - 1) router.push(`/sketch/${allSketches[idx + 1].id}`);
+  }, [allSketches, id, router]);
+
+  const currentIndex = allSketches.findIndex(s => s.id === id);
+  const hasPrev = currentIndex > 0;
+  const hasNext = currentIndex < allSketches.length - 1;
 
   if (loading) {
     return (
@@ -56,5 +72,14 @@ export default function SketchPage() {
     );
   }
 
-  return <SketchDetail sketch={sketch} onBack={handleBack} />;
+  return (
+    <SketchDetail
+      sketch={sketch}
+      onBack={handleBack}
+      onPrev={hasPrev ? handlePrev : undefined}
+      onNext={hasNext ? handleNext : undefined}
+      hasPrev={hasPrev}
+      hasNext={hasNext}
+    />
+  );
 }

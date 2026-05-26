@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp, ChevronDown } from 'lucide-react';
 import { SketchMetadata } from './types';
 import { P5Wrapper } from './P5Wrapper';
 import { wrapSketchCode } from './lib/sketchUtils';
@@ -85,9 +85,13 @@ const markdownComponents: Components = {
 interface SketchDetailProps {
   sketch: SketchMetadata;
   onBack: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  hasPrev?: boolean;
+  hasNext?: boolean;
 }
 
-export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) => {
+export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPrev, onNext, hasPrev, hasNext }) => {
   const [reloadKey, setReloadKey] = useState(0);
   const [showCode, setShowCode] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
@@ -96,14 +100,16 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
   const [p5Symbols, setP5Symbols] = useState<{ name: string; category: string }[]>([]);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
-  const [sketchFn, setSketchFn] = useState(() =>
-    sketch.code ? wrapSketchCode(sketch.code) : (p: any) => { }
+  const [activeCode, setActiveCode] = useState(sketch.code ?? '');
+
+  const sketchFn = useMemo(
+    () => activeCode ? wrapSketchCode(activeCode) : (p: any) => { },
+    [activeCode]
   );
 
   useEffect(() => {
     setEditedCode(sketch.code ?? '');
-    const newSketchFn = sketch.code ? wrapSketchCode(sketch.code) : (p: any) => { };
-    setSketchFn(() => newSketchFn);
+    setActiveCode(sketch.code ?? '');
     setReloadKey(prev => prev + 1);
   }, [sketch.code]);
 
@@ -155,28 +161,25 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  // Allow page scrolling over the canvas
+  // Allow page scrolling over the canvas without blocking p5.js wheel events
   useEffect(() => {
     const container = canvasContainerRef.current;
     if (!container) return;
-    const canvas = container.querySelector<HTMLCanvasElement>('canvas.p5Canvas');
-    if (!canvas) return;
-    const handler = (e: WheelEvent) => e.stopImmediatePropagation();
-    canvas.addEventListener('wheel', handler, { capture: true, passive: true });
-    return () => canvas.removeEventListener('wheel', handler, { capture: true } as any);
+    const handler = (e: WheelEvent) => {};
+    container.addEventListener('wheel', handler, { passive: true });
+    return () => container.removeEventListener('wheel', handler, { passive: true } as any);
   }, [reloadKey]);
 
-  const runCode = () => {
-    const newSketchFn = wrapSketchCode(editedCode);
-    setSketchFn(() => newSketchFn);
+  const runCode = useCallback(() => {
+    setActiveCode(editedCode);
     setReloadKey(prev => prev + 1);
-  };
+  }, [editedCode]);
 
   return (
     <div className="min-h-screen bg-surface">
       <div className="px-base py-8 flex flex-col md:flex-row md:items-start max-w-[1600px] mx-auto">
-        {/* Sidebar / Back link */}
-        <div className="md:w-1/12 mb-8 md:mb-0">
+        {/* Sidebar / Navigation */}
+        <div className="md:w-1/12 mb-8 md:mb-0 flex flex-col space-y-4">
           <button
             onClick={onBack}
             className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity rounded-lg"
@@ -184,6 +187,26 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack }) =>
             <ArrowLeft className="w-4 h-4" />
             <span>Gallery</span>
           </button>
+          {(hasPrev || hasNext) && (
+            <div className="flex space-x-2">
+              <button
+                onClick={onPrev}
+                disabled={!hasPrev}
+                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${hasPrev ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+              >
+                <ChevronLeft className="w-3 h-3" />
+                <span>Prev</span>
+              </button>
+              <button
+                onClick={onNext}
+                disabled={!hasNext}
+                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${hasNext ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Main Content Area */}
