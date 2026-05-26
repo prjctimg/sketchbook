@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { NextReactP5Wrapper } from '@p5-wrapper/next';
 
 interface P5WrapperProps {
@@ -9,11 +9,6 @@ interface P5WrapperProps {
   cdnUrls?: string[];
   code?: string;
 }
-
-const knownModuleExports: Record<string, any> = {
-  'd3-delaunay': ['Delaunay'],
-  'd3': ['Delaunay', 'select', 'scaleLinear', 'scaleOrdinal', 'schemeCategory10'],
-};
 
 function parseCdnPackagesFromCode(code: string): string[] {
   if (!code) return [];
@@ -63,88 +58,30 @@ function packageToCdnUrl(pkg: string): string | null {
 }
 
 export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: P5WrapperProps) => {
-  const [scriptsLoaded, setScriptsLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
-    setError(null);
-    let cancelled = false;
+    const externalUrls = cdnUrls.filter(
+      url => !url.includes('p5.js') && !url.includes('p5.min.js')
+    );
 
-    const loadExternalScripts = async () => {
-      const externalUrls = cdnUrls.filter(
-        url => !url.includes('p5.js') && !url.includes('p5.min.js')
-      );
+    const codePackages = code ? parseCdnPackagesFromCode(code) : [];
+    const codeCdnUrls = codePackages
+      .map(pkg => packageToCdnUrl(pkg))
+      .filter((url): url is string => url !== null);
 
-      const codePackages = code ? parseCdnPackagesFromCode(code) : [];
-      const codeCdnUrls = codePackages
-        .map(pkg => packageToCdnUrl(pkg))
-        .filter((url): url is string => url !== null);
+    const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls])];
 
-      const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls])];
-
-      for (const url of allCdnUrls) {
-        if (cancelled) return;
-
-        if (!document.querySelector(`script[src="${url}"]`)) {
-          try {
-            await new Promise<void>((resolve, reject) => {
-              const script = document.createElement('script');
-              script.src = url;
-              script.async = false;
-              script.onload = () => resolve();
-              script.onerror = () => reject(new Error(`Failed to load ${url}`));
-              document.head.appendChild(script);
-            });
-
-            const moduleName = extractModuleName(url);
-            if (moduleName && knownModuleExports[moduleName]) {
-              const exports = knownModuleExports[moduleName];
-              const moduleObj: Record<string, any> = {};
-              for (const exp of exports) {
-                if ((window as any)[exp]) {
-                  moduleObj[exp] = (window as any)[exp];
-                }
-              }
-              if (Object.keys(moduleObj).length > 0) {
-                if (!(window as any).d3 && moduleName === 'd3-delaunay') {
-                  (window as any).d3 = moduleObj;
-                }
-              }
-            }
-          } catch (e) {
-            console.warn(`Script load warning for ${url}:`, e);
-          }
-        }
+    for (const url of allCdnUrls) {
+      if (!document.querySelector(`script[src="${url}"]`)) {
+        const script = document.createElement('script');
+        script.src = url;
+        script.async = true;
+        script.onerror = () => console.warn(`Failed to load ${url}`);
+        document.head.appendChild(script);
       }
-
-      if (!cancelled) {
-        setScriptsLoaded(true);
-      }
-    };
-
-    loadExternalScripts().catch((e: unknown) => {
-      if (!cancelled) {
-        console.error('Failed to load scripts:', e);
-        setError(e instanceof Error ? e.message : String(e));
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
+    }
   }, [cdnUrls, code]);
 
-  if (error) {
-    return (
-      <div className={className}>
-        <div className="w-full h-full flex items-center justify-center bg-surface-container-low text-on-surface-variant font-mono text-sm p-4">
-          <span className="opacity-60">LOAD_ERROR: {error}</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (!scriptsLoaded || !sketch) {
+  if (!sketch) {
     return <div className={className} />;
   }
 
@@ -154,22 +91,3 @@ export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: 
     </div>
   );
 });
-
-function extractModuleName(url: string): string | null {
-  const patterns = [
-    /cdn\.jsdelivr\.net\/npm\/([@a-z0-9-]+)/i,
-    /unpkg\.com\/([@a-z0-9-]+)/i,
-  ];
-
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) {
-      return match[1];
-    }
-  }
-
-  if (url.includes('d3-delaunay')) return 'd3-delaunay';
-  if (url.includes('d3.')) return 'd3';
-
-  return null;
-}

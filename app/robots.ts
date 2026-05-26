@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next';
+import siteMeta from '@/sitemeta.json';
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -6,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
     },
-    sitemap: 'https://skchbk.prjctimg.me/sitemap.xml',
+    sitemap: `${siteMeta.site.url}/sitemap.xml`,
   };
 }

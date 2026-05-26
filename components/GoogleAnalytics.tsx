@@ -1,14 +1,15 @@
 'use client';
 
 import Script from 'next/script';
+import siteMeta from '@/sitemeta.json';
 
-const MEASUREMENT_ID = 'G-4STDNK2PXC';
+const { measurementId, cookieDomain, linkerDomains } = siteMeta.googleAnalytics;
 
 export function GoogleAnalytics() {
   return (
     <>
       <Script
-        src={`https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`}
+        src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
         strategy="afterInteractive"
       />
       <Script
@@ -20,12 +21,11 @@ export function GoogleAnalytics() {
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
             
-            gtag('config', '${MEASUREMENT_ID}', {
-              cookie_domain: 'prjctimg.me',
+            gtag('config', '${measurementId}', {
+              cookie_domain: '${cookieDomain}',
               cookie_flags: 'SameSite=Lax; Secure',
               linker: {
-                domains: ['prjctimg.me',  'grdn.prjctimg.me', 
-                            'skchbk.prjctimg.me'],
+                domains: ${JSON.stringify(linkerDomains)},
                 accept_incoming: true,
                 decorate_forms: true
               },

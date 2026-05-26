@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Monitor, Moon, Sun, Github } from 'lucide-react';
+import siteMeta from '@/sitemeta.json';
 
 interface FooterProps {
   theme: string;
@@ -48,15 +49,15 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
 
         {/* Build Info */}
         <div className="font-mono-sm tracking-tight opacity-90">
-          build: 1760b4f
+          build: {process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || 'dev'}
         </div>
 
         {/* Copyright Line */}
         <div className="flex items-center space-x-2 font-mono text-xs opacity-70 uppercase tracking-widest">
-          <a href="https://prjctimg.me/blg/on-keeping-a-sketchbook" className="hover:text-primary transition-colors">What's a sketchbook ?</a>
+          <a href={siteMeta.links.whatIsSketchbook} className="hover:text-primary transition-colors">What's a sketchbook ?</a>
           <span>·</span>
           <span>© {new Date().getFullYear()},</span>
-          <a href="https://github.com/skchr" className="hover:text-primary transition-colors">
+          <a href={siteMeta.links.authorGithub} className="hover:text-primary transition-colors">
             <Github size={14} />
           </a>
         </div>

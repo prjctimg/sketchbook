@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import Script from "next/script";
+import siteMeta from "@/sitemeta.json";
 
 export const metadata: Metadata = {
-  title: "skchbk",
-  description: "A generative p5.js artifact archive.",
+  title: siteMeta.site.title,
+  description: siteMeta.site.description,
 };
 
 export default function RootLayout({
@@ -44,7 +45,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               if (window.gtag) {
-                window.gtag('config', 'G-4STDNK2PXC', {
+                window.gtag('config', '${siteMeta.googleAnalytics.measurementId}', {
                   page_path: window.location.pathname,
                   page_location: window.location.href,
                   page_title: document.title

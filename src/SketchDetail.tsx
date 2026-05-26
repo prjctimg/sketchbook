@@ -10,72 +10,6 @@ import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import Markdown, { Components } from 'react-markdown';
 
-const P5_DATA_URL = 'https://p5js.org/reference/data.json';
-
-let cachedP5Symbols: Map<string, { name: string; category: string }> | null = null;
-
-async function fetchP5Symbols(): Promise<Map<string, { name: string; category: string }>> {
-  if (cachedP5Symbols) return cachedP5Symbols;
-
-  const symbols = new Map<string, { name: string; category: string }>();
-
-  try {
-    const res = await fetch(P5_DATA_URL);
-    const data = await res.json();
-
-    // Extract classitems from the p5 class
-    const classitems: any[] = data.classes?.p5?.classitems ?? [];
-
-    // Map module names to human-readable categories
-    const categoryMap = new Map<string, string>();
-    for (const [key, mod] of Object.entries(data.modules || {})) {
-      if (typeof mod === 'object' && mod !== null) {
-        categoryMap.set(key, (mod as any).name || key);
-      }
-    }
-
-    for (const item of classitems) {
-      if (!item.name || item.access === 'private') continue;
-      const category = categoryMap.get(item.module) || item.module || 'General';
-      symbols.set(item.name, { name: item.name, category });
-    }
-
-    // Also add class names (e.g., p5.Vector, p5.Color)
-    for (const [className] of Object.entries(data.classes || {})) {
-      if (className !== 'p5' && className.startsWith('p5.')) {
-        const shortName = className.replace('p5.', '');
-        symbols.set(shortName, { name: shortName, category: 'Classes' });
-        symbols.set(className, { name: className, category: 'Classes' });
-      }
-    }
-  } catch (e) {
-    console.warn('Failed to fetch p5 reference data:', e);
-  }
-
-  cachedP5Symbols = symbols;
-  return symbols;
-}
-
-function detectP5Symbols(code: string, symbolMap: Map<string, { name: string; category: string }>): { name: string; category: string }[] {
-  const found: { name: string; category: string }[] = [];
-  const seen = new Set<string>();
-
-  // Match all identifiers in the code
-  const allIdentifiers = code.match(/(?:p\.)?([A-Z][a-zA-Z]*|[a-z][a-zA-Z]*)\s*(?:\(|[^a-zA-Z])/g) || [];
-
-  for (const match of allIdentifiers) {
-    const name = match.replace(/^p\./, '').replace(/\s*\(?\s*$/, '').trim();
-    if (!name || name.length < 2) continue;
-    if (symbolMap.has(name) && !seen.has(name)) {
-      seen.add(name);
-      found.push(symbolMap.get(name)!);
-    }
-  }
-
-  found.sort((a, b) => a.name.localeCompare(b.name));
-  return found;
-}
-
 const markdownComponents: Components = {
   a: ({ node, ...props }) => (
     <a {...props} className="text-blue-500 hover:text-blue-700 underline" />
@@ -97,7 +31,6 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPr
   const [showTechDetails, setShowTechDetails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [editedCode, setEditedCode] = useState(sketch.code ?? '');
-  const [p5Symbols, setP5Symbols] = useState<{ name: string; category: string }[]>([]);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const [activeCode, setActiveCode] = useState(sketch.code ?? '');
@@ -113,31 +46,8 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPr
     setReloadKey(prev => prev + 1);
   }, [sketch.code]);
 
-  // Fetch p5 reference data and detect symbols
-  useEffect(() => {
-    if (!sketch.code) return;
-    let cancelled = false;
-    (async () => {
-      const symbolMap = await fetchP5Symbols();
-      if (cancelled) return;
-      const detected = detectP5Symbols(sketch.code!, symbolMap);
-      setP5Symbols(detected);
-    })();
-    return () => { cancelled = true; };
-  }, [sketch.code]);
-
-  // Group p5 symbols by category
-  const groupedSymbols = useMemo(() => {
-    const groups = new Map<string, { name: string; category: string }[]>();
-    for (const sym of p5Symbols) {
-      const cat = sym.category || 'General';
-      if (!groups.has(cat)) groups.set(cat, []);
-      groups.get(cat)!.push(sym);
-    }
-    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [p5Symbols]);
-
-  const totalSymbols = p5Symbols.length;
+  const groupedSymbols: [string, { name: string; category: string }[]][] = [];
+  const totalSymbols = 0;
 
   const handleReload = useCallback(() => {
     setReloadKey(prev => prev + 1);
@@ -160,15 +70,6 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPr
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
-
-  // Allow page scrolling over the canvas without blocking p5.js wheel events
-  useEffect(() => {
-    const container = canvasContainerRef.current;
-    if (!container) return;
-    const handler = (e: WheelEvent) => {};
-    container.addEventListener('wheel', handler, { passive: true });
-    return () => container.removeEventListener('wheel', handler, { passive: true } as any);
-  }, [reloadKey]);
 
   const runCode = useCallback(() => {
     setActiveCode(editedCode);

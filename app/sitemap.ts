@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
+import siteMeta from '@/sitemeta.json';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://skchbk.prjctimg.me';
+  const baseUrl = siteMeta.site.url;
   
   return [
     {

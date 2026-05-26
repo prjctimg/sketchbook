@@ -1,4 +1,5 @@
 import { SketchMetadata } from '../types';
+import siteMeta from '@/sitemeta.json';
 
 interface GistFile {
   filename: string;
@@ -27,7 +28,7 @@ interface GistComment {
 }
 
 const GITHUB_API_BASE = 'https://api.github.com';
-const GITHUB_USER = 'skchr';
+const GITHUB_USER = siteMeta.github.username;
 
 async function fetchGists(): Promise<Gist[]> {
   const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`);
