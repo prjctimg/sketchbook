@@ -49,7 +49,7 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
 
         {/* Build Info */}
         <div className="font-mono-sm tracking-tight opacity-90">
-          build: {process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || 'dev'}
+          build: {(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7)}
         </div>
 
         {/* Copyright Line */}

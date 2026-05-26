@@ -18,11 +18,6 @@ export const Hero: React.FC = () => {
 
           <br />
           <br />
-          One can also play around with a sketch's code by changing the values of the control variables and see the results instantly.
-
-          A lot of comments in the code are included to explain important parts.
-          <br />
-          <br />
 
           This is a "breathing space" for creativity and nothing more, (please) treat it as such. Enjoy 🖼️!
         </p>
