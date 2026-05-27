@@ -1,5 +1,4 @@
 import { SketchMetadata } from '../types';
-import { fetchGistSketches } from '../lib/gistService';
 
 let cachedSketches: SketchMetadata[] | null = null;
 
@@ -8,10 +7,12 @@ export async function getSketches(): Promise<SketchMetadata[]> {
     return cachedSketches;
   }
   try {
-    cachedSketches = await fetchGistSketches();
+    const res = await fetch('/api/sketches');
+    if (!res.ok) throw new Error(`API returned ${res.status}`);
+    cachedSketches = (await res.json()) as SketchMetadata[];
   } catch (e) {
-    console.warn('Failed to fetch gist sketches:', e);
+    console.warn('Failed to fetch sketches:', e);
     cachedSketches = [];
   }
-  return cachedSketches;
+  return cachedSketches ?? [];
 }

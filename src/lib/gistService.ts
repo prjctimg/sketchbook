@@ -1,5 +1,6 @@
 import { SketchMetadata } from '../types';
 import siteMeta from '@/sitemeta.json';
+import { loadP5JsonLibs } from './p5json';
 
 interface GistFile {
   filename: string;
@@ -102,66 +103,6 @@ async function fetchSketchCode(rawUrl: string): Promise<string> {
   return response.text();
 }
 
-// Pre-compile regex patterns for better performance
-const SCRIPT_SRC_REGEX = /<script[^>]+src=["']([^"']+)["'][^>]*>/gi;
-const LINK_HREF_REGEX = /<link[^>]+href=["']([^"']+)["'][^>]*>/gi;
-const CDN_PATTERNS = [
-  /https?:\/\/cdn\d*\.cloudflare\.com\/ajax\/libs\/([\w\-/@]+)/gi,
-  /https?:\/\/cdn\.jsdelivr\.net\/npm\/([\w\-/@]+)/gi,
-  /https?:\/\/unpkg\.com\/([\w\-/@]+)/gi,
-  /https?:\/\/cdn\.jsdelivr\.net\/([\w\-/@]+)/gi,
-];
-
-function extractCdnUrls(htmlContent: string): string[] {
-  const cdnUrls: string[] = [];
-
-  // Extract script src URLs
-  let match;
-  while ((match = SCRIPT_SRC_REGEX.exec(htmlContent)) !== null) {
-    const src = match[1];
-    if (src.startsWith('http://') || src.startsWith('https://')) {
-      cdnUrls.push(src);
-    }
-  }
-
-  // Extract link href URLs (for CSS libraries)
-  while ((match = LINK_HREF_REGEX.exec(htmlContent)) !== null) {
-    const href = match[1];
-    if (href.startsWith('http://') || href.startsWith('https://')) {
-      // Only include CSS links (not icon files or favicons)
-      if (href.includes('.css')) {
-        cdnUrls.push(href);
-      }
-    }
-  }
-
-  // Pattern-based extraction: look for CDN library patterns in inline scripts
-  // Common patterns: cdnjs, unpkg, jsdelivr, cloudflare, etc.
-  for (const pattern of CDN_PATTERNS) {
-    while ((match = pattern.exec(htmlContent)) !== null) {
-      const fullUrl = match[0];
-      // Use indexOf for better performance than includes for simple substring checks
-      if (cdnUrls.indexOf(fullUrl) === -1 &&
-        fullUrl.indexOf('p5.min.js') === -1 &&
-        fullUrl.indexOf('p5.js') === -1) {
-        cdnUrls.push(fullUrl);
-      }
-    }
-  }
-
-  return cdnUrls;
-}
-
-function extractPackageNameFromCdnUrl(url: string): string | null {
-  const jsdelivrMatch = url.match(/cdn\.jsdelivr\.net\/npm\/([^@\/\s]+)/i);
-  if (jsdelivrMatch) return jsdelivrMatch[1];
-  const unpkgMatch = url.match(/unpkg\.com\/([^@\/\s]+)/i);
-  if (unpkgMatch) return unpkgMatch[1];
-  const cdnjsMatch = url.match(/cdnjs\.cloudflare\.com\/ajax\/libs\/([^\/]+)/i);
-  if (cdnjsMatch) return cdnjsMatch[1];
-  return null;
-}
-
 function extractNpmDependencies(code: string): string[] {
   const deps: string[] = [];
   const patterns = [
@@ -187,11 +128,11 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
     .map(async (gist) => {
       const sketchFile = gist.files['sketch.js'];
 
-      // Fetch comments and index.html in parallel
-      const [comments, indexHtml] = await Promise.all([
+      // Fetch comments and p5.json in parallel
+      const [comments, p5jsonContent] = await Promise.all([
         fetchGistComments(gist.id),
-        gist.files['index.html']
-          ? fetchSketchCode(gist.files['index.html'].raw_url)
+        gist.files['p5.json']
+          ? fetchSketchCode(gist.files['p5.json'].raw_url)
           : Promise.resolve(undefined)
       ]);
 
@@ -205,11 +146,6 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
       let cdnUrls: string[] = [];
       try {
         code = await fetchSketchCode(sketchFile.raw_url);
-
-        if (indexHtml) {
-          const extractedUrls = extractCdnUrls(indexHtml);
-          cdnUrls = extractedUrls.filter(url => !url.includes('p5.min.js') && !url.includes('p5.js'));
-        }
       } catch (e) {
         console.warn(`Failed to fetch code for gist ${gist.id}:`, e);
       }
@@ -229,10 +165,15 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
           if (!dependencies.includes(dep)) dependencies.push(dep);
         }
       }
-      for (const url of cdnUrls) {
-        const pkgName = extractPackageNameFromCdnUrl(url);
-        if (pkgName && !dependencies.includes(pkgName)) {
-          dependencies.push(pkgName);
+
+      // Merge p5.json libs
+      if (p5jsonContent) {
+        const p5Libs = loadP5JsonLibs(p5jsonContent);
+        for (const dep of p5Libs.dependencies) {
+          if (!dependencies.includes(dep)) dependencies.push(dep);
+        }
+        for (const url of p5Libs.cdnUrls) {
+          if (!cdnUrls.includes(url)) cdnUrls.push(url);
         }
       }
 

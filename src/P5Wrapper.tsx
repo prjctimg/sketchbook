@@ -2,7 +2,6 @@
 
 import React, { useEffect } from 'react';
 import { NextReactP5Wrapper } from '@p5-wrapper/next';
-import { Delaunay } from 'd3-delaunay';
 
 interface P5WrapperProps {
   sketch?: (p: any) => void;
@@ -36,10 +35,6 @@ function parseCdnPackagesFromCode(code: string): string[] {
   return [...new Set(packages)];
 }
 
-const bundledPackages: Record<string, () => void> = {
-  'd3-delaunay': () => { (window as any).Delaunay = Delaunay; },
-};
-
 function packageToCdnUrl(pkg: string): string | null {
   const jsdelivr = `https://cdn.jsdelivr.net/npm/${pkg}`;
   const unpkg = `https://unpkg.com/${pkg}`;
@@ -69,16 +64,9 @@ export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: 
 
     const codePackages = code ? parseCdnPackagesFromCode(code) : [];
 
-    const cdnPackages = codePackages.filter(pkg => !bundledPackages[pkg]);
-    const codeCdnUrls = cdnPackages
+    const codeCdnUrls = codePackages
       .map(pkg => packageToCdnUrl(pkg))
       .filter((url): url is string => url !== null);
-
-    for (const pkg of codePackages) {
-      if (bundledPackages[pkg]) {
-        bundledPackages[pkg]();
-      }
-    }
 
     const allCdnUrls = [...new Set([...externalUrls, ...codeCdnUrls])];
 
