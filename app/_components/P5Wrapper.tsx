@@ -39,16 +39,6 @@ function packageToCdnUrl(pkg: string): string | null {
   const jsdelivr = `https://cdn.jsdelivr.net/npm/${pkg}`;
   const unpkg = `https://unpkg.com/${pkg}`;
 
-  const knownPackages: Record<string, string> = {
-    'd3': 'https://cdn.jsdelivr.net/npm/d3@7',
-    'lodash': 'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js',
-    'jquery': 'https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js',
-  };
-
-  if (knownPackages[pkg]) {
-    return knownPackages[pkg];
-  }
-
   if (pkg.includes('/')) {
     return jsdelivr;
   }

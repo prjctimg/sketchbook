@@ -1,4 +1,4 @@
-import { SketchMetadata } from '../types';
+import { SketchMetadata } from '@/app/types';
 import siteMeta from '@/sitemeta.json';
 import { loadP5JsonLibs } from './p5json';
 
@@ -73,20 +73,6 @@ function generateTitleFromDescription(description: string | null, gistId: string
   return firstLine.toUpperCase();
 }
 
-function generateTagsFromDescription(description: string | null): string[] {
-  const tags: string[] = ['GIST'];
-  if (!description) return tags;
-  const lower = description.toLowerCase();
-  if (lower.includes('p5') || lower.includes('canvas')) tags.push('CANVAS');
-  if (lower.includes('webgl') || lower.includes('3d') || lower.includes('shader')) tags.push('3D');
-  if (lower.includes('particle')) tags.push('PARTICLES');
-  if (lower.includes('noise') || lower.includes('perlin')) tags.push('NOISE');
-  if (lower.includes('recursive')) tags.push('RECURSIVE');
-  if (lower.includes('fractal')) tags.push('FRACTAL');
-  if (lower.includes('geometry') || lower.includes('voronoi') || lower.includes('tessellation')) tags.push('GEOMETRY');
-  return tags;
-}
-
 function generateThumbnailFromId(id: string): string {
   const hash = id.split('').reduce((acc, char) => {
     return ((acc << 5) - acc) + char.charCodeAt(0);
@@ -107,7 +93,7 @@ function extractNpmDependencies(code: string): string[] {
   const deps: string[] = [];
   const patterns = [
     /^\/\/\s*deps:\s*(.+)$/im,
-    /\/\*\s*deps:\s*(.+?)\s*\*\//i,
+    /\/\*\s*deps:\s*(.+?)\s*\*\/$/i,
   ];
   for (const pattern of patterns) {
     const match = code.match(pattern);
@@ -121,14 +107,24 @@ function extractNpmDependencies(code: string): string[] {
 
 export async function fetchGistSketches(): Promise<SketchMetadata[]> {
   const gists = await fetchGists();
+  const includeMarker = siteMeta.github.gistIncludeMarker?.trim();
 
-  // Process gists in parallel for better performance
   const gistPromises = gists
     .filter(gist => gist.files['sketch.js'])
     .map(async (gist) => {
       const sketchFile = gist.files['sketch.js'];
 
-      // Fetch comments and p5.json in parallel
+      let code: string | undefined;
+      try {
+        code = await fetchSketchCode(sketchFile.raw_url);
+      } catch (e) {
+        console.warn(`Failed to fetch code for gist ${gist.id}:`, e);
+      }
+
+      if (includeMarker && (!code || !code.startsWith(includeMarker))) {
+        return null;
+      }
+
       const [comments, p5jsonContent] = await Promise.all([
         fetchGistComments(gist.id),
         gist.files['p5.json']
@@ -141,14 +137,7 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
       const description = gist.description || firstComment || 'No description';
       const additionalInfo = firstComment && gist.description ? firstComment : null;
 
-      // Fetch sketch code
-      let code: string | undefined;
       let cdnUrls: string[] = [];
-      try {
-        code = await fetchSketchCode(sketchFile.raw_url);
-      } catch (e) {
-        console.warn(`Failed to fetch code for gist ${gist.id}:`, e);
-      }
 
       let thumbnail = generateThumbnailFromId(gist.id);
       if (gist.files['thumbnail.png']) {
@@ -166,7 +155,6 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
         }
       }
 
-      // Merge p5.json libs
       if (p5jsonContent) {
         const p5Libs = loadP5JsonLibs(p5jsonContent);
         for (const dep of p5Libs.dependencies) {
@@ -182,7 +170,7 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
         title: generateTitleFromDescription(gist.description, gist.id),
         description: additionalInfo || description,
         date: formatDate(gist.created_at),
-        tags: generateTagsFromDescription(gist.description),
+        tags: [] as string[],
         thumbnail,
         technicalDetails: {
           rendering: 'CANVAS 2D',
@@ -194,9 +182,8 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
       };
     });
 
-  // Wait for all promises to resolve
-  const validGists = await Promise.all(gistPromises) as SketchMetadata[];
+  const results = await Promise.all(gistPromises);
+  const validGists = results.filter(Boolean) as SketchMetadata[];
 
   return validGists;
 }
-

@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "sketchbook",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,9 +14,7 @@
     "@p5-wrapper/next": "^3.0.1",
     "@p5-wrapper/react": "^5.0.4",
     "@tailwindcss/postcss": "^4.2.2",
-    "@types/p5": "^1.7.7",
     "@uiw/react-codemirror": "^4.25.0",
-    "d3-delaunay": "^6.0.4",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "next": "^16.2.4",
@@ -26,7 +24,6 @@
     "react-markdown": "^9.0.0"
   },
   "devDependencies": {
-    "@types/d3-delaunay": "^6.0.4",
     "@types/node": "^22.14.0",
     "@types/react": "latest",
     "@types/react-dom": "latest",

@@ -5,15 +5,7 @@
     "url": "https://skchbk.prjctimg.me"
   },
   "github": {
-    "username": "skchr"
-  },
-  "links": {
-    "authorGithub": "https://github.com/skchr",
-    "whatIsSketchbook": "https://prjctimg.me/blg/on-keeping-a-sketchbook"
-  },
-  "googleAnalytics": {
-    "measurementId": "G-4STDNK2PXC",
-    "cookieDomain": "prjctimg.me",
-    "linkerDomains": ["prjctimg.me", "grdn.prjctimg.me", "skchbk.prjctimg.me"]
+    "username": "skchr",
+    "gistIncludeMarker": ""
   }
 }

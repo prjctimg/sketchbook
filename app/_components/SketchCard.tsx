@@ -3,9 +3,9 @@
 import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
-import { SketchMetadata } from './types';
+import { SketchMetadata } from '@/app/types';
 import { P5Wrapper } from './P5Wrapper';
-import { wrapSketchCode } from './lib/sketchUtils';
+import { wrapSketchCode } from '@/app/_lib/sketchUtils';
 
 interface SketchCardProps {
   sketch: SketchMetadata;

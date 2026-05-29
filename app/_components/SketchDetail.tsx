@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, Minimize2, RotateCcw, Github, Code as CodeIcon, ChevronUp, ChevronDown } from 'lucide-react';
-import { SketchMetadata } from './types';
+import { SketchMetadata } from '@/app/types';
 import { P5Wrapper } from './P5Wrapper';
-import { wrapSketchCode } from './lib/sketchUtils';
+import { wrapSketchCode } from '@/app/_lib/sketchUtils';
+import { findUsedP5Symbols } from '@/app/_lib/p5ApiSymbols';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import Markdown, { Components } from 'react-markdown';
@@ -18,15 +20,17 @@ const markdownComponents: Components = {
 
 interface SketchDetailProps {
   sketch: SketchMetadata;
-  onBack: () => void;
-  onPrev?: () => void;
-  onNext?: () => void;
-  hasPrev?: boolean;
-  hasNext?: boolean;
+  prevId: string | null;
+  nextId: string | null;
 }
 
-export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPrev, onNext, hasPrev, hasNext }) => {
+export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, nextId }) => {
+  const router = useRouter();
   const [reloadKey, setReloadKey] = useState(0);
+
+  const handleBack = useCallback(() => router.push('/'), [router]);
+  const handlePrev = useCallback(() => { if (prevId) router.push(`/sketch/${prevId}`); }, [prevId, router]);
+  const handleNext = useCallback(() => { if (nextId) router.push(`/sketch/${nextId}`); }, [nextId, router]);
   const [showCode, setShowCode] = useState(false);
   const [showTechDetails, setShowTechDetails] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -46,8 +50,25 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPr
     setReloadKey(prev => prev + 1);
   }, [sketch.code]);
 
-  const groupedSymbols: [string, { name: string; category: string }[]][] = [];
-  const totalSymbols = 0;
+  const usedSymbols = useMemo(
+    () => sketch.code ? findUsedP5Symbols(sketch.code) : [],
+    [sketch.code]
+  );
+
+  const groupedSymbols: [string, { name: string; category: string }[]][] = useMemo(() => {
+    const map = new Map<string, { name: string; category: string }[]>();
+    for (const sym of usedSymbols) {
+      const existing = map.get(sym.category);
+      if (existing) {
+        existing.push(sym);
+      } else {
+        map.set(sym.category, [sym]);
+      }
+    }
+    return Array.from(map.entries());
+  }, [usedSymbols]);
+
+  const totalSymbols = usedSymbols.length;
 
   const handleReload = useCallback(() => {
     setReloadKey(prev => prev + 1);
@@ -82,26 +103,26 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPr
         {/* Sidebar / Navigation */}
         <div className="md:w-1/12 mb-8 md:mb-0 flex flex-col space-y-4">
           <button
-            onClick={onBack}
+            onClick={handleBack}
             className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity rounded-lg"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Gallery</span>
           </button>
-          {(hasPrev || hasNext) && (
+          {(!!prevId || !!nextId) && (
             <div className="flex space-x-2">
               <button
-                onClick={onPrev}
-                disabled={!hasPrev}
-                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${hasPrev ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+                onClick={handlePrev}
+                disabled={!!!prevId}
+                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${!!prevId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
               >
                 <ChevronLeft className="w-3 h-3" />
                 <span>Prev</span>
               </button>
               <button
-                onClick={onNext}
-                disabled={!hasNext}
-                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${hasNext ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+                onClick={handleNext}
+                disabled={!!!nextId}
+                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${!!nextId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
               >
                 <span>Next</span>
                 <ChevronRight className="w-3 h-3" />
@@ -236,7 +257,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, onBack, onPr
                 className="w-full flex items-center justify-between py-2 group"
               >
                 <span className="font-mono-xs uppercase tracking-widest opacity-40 group-hover:opacity-60 transition-opacity">
-
+                  Technical Details
                   {totalSymbols > 0 && (
                     <span className="ml-2 font-mono-xs opacity-40">{totalSymbols} symbols</span>
                   )}

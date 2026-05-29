@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { motion } from 'motion/react';
-import siteMeta from '@/sitemeta.json';
 
 export const Hero: React.FC = () => {
   return (
@@ -14,7 +13,7 @@ export const Hero: React.FC = () => {
         className="max-w-7xl mx-auto"
       >
         <p className="font-mono text-[1.5rem] leading-relaxed max-w-4xl mb-6 opacity-80">
-          I am <a href={siteMeta.links.authorGithub} className="hover:text-primary transition-colors underline underline-offset-4 decoration-1">{siteMeta.github.username}</a>, keeper of this sketchbook (a collection of p5.js programs which are 'unsurprisingly' called sketches). Though all to be seen is already here, <a href={siteMeta.links.authorGithub} className="hover:text-primary transition-colors underline underline-offset-4 decoration-1">one can go to the list of sketches</a> for reference.
+          I am <a href="https://github.com/skchr" className="hover:text-primary transition-colors underline underline-offset-4 decoration-1">skchr</a>, keeper of this sketchbook (a collection of p5.js programs which are 'unsurprisingly' called sketches). Though all to be seen is already here, <a href="https://github.com/skchr" className="hover:text-primary transition-colors underline underline-offset-4 decoration-1">one can go to the list of sketches</a> for reference.
 
           <br />
           <br />
