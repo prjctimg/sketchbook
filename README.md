@@ -18,6 +18,9 @@ Edit `sitemeta.json` to set up your instance:
     "gistIncludeMarker": ""             // If set, only include gists whose
                                         // sketch.js starts with this string.
                                         // Empty = include all gists.
+  },
+  "ga": {
+    "measurementId": ""  // Google Analytics 4 measurement ID (optional)
   }
 }
 ```
