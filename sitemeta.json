@@ -2,7 +2,10 @@
   "site": {
     "title": "skchbk",
     "description": "A generative p5.js artifact archive.",
-    "url": "https://skchbk.prjctimg.me"
+    "url": "https://skchbk.prjctimg.me",
+    "image": "/og-image.png",
+    "keywords": "p5.js, generative art, prjctimg, skchbk, sketchbook",
+    "twitterHandle": "@prjctimg"
   },
   "github": {
     "username": "skchr",
