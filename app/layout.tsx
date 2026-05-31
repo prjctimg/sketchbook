@@ -4,6 +4,7 @@ import siteMeta from "@/sitemeta.json";
 import Script from "next/script";
 
 const gaId = siteMeta.ga?.measurementId;
+const faviconHref = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${siteMeta.faviconEmoji}</text></svg>`;
 
 export const metadata: Metadata = {
   title: siteMeta.site.title,
@@ -36,6 +37,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="icon" href={faviconHref} />
         <script
           dangerouslySetInnerHTML={{
             __html: `
