@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { ArrowUpRight, AlertTriangle } from 'lucide-react';
+import { ArrowUpRight, AlertTriangle, Share2 } from 'lucide-react';
 import { SketchMetadata } from '@/types';
 import { P5Wrapper } from './P5Wrapper';
 import { wrapSketchCode, hasNoLoop } from '@/lib/sketchUtils';
@@ -60,6 +60,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
                 className="w-full h-full flex items-center justify-center scale-[0.5] origin-center"
                 cdnUrls={sketch.cdnUrls}
                 code={sketch.code}
+                legacyVersion={sketch.legacyVersion}
               />
             </P5ErrorBoundary>
           </div>
@@ -67,7 +68,18 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
           <div className="w-full h-full sketch-placeholder-bg animate-pulse" />
         )}
         <div className="absolute inset-0 bg-black/5 group-hover:bg-transparent transition-colors pointer-events-none" />
-        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex space-x-2">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              const url = `${window.location.origin}/sketch/${sketch.id}`;
+              navigator.clipboard.writeText(url);
+            }}
+            className="p-1.5 bg-surface/80 backdrop-blur-sm rounded-lg hover:bg-surface transition-colors"
+            title="Copy link"
+          >
+            <Share2 className="w-4 h-4 text-on-surface" />
+          </button>
           <ArrowUpRight className="w-5 h-5 text-on-surface" />
         </div>
       </div>

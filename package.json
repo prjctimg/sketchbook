@@ -21,12 +21,14 @@
     "p5": "^2.2.3",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-markdown": "^9.0.0"
+    "react-markdown": "^9.0.0",
+    "sharp": "^0.34.5"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
     "@types/react": "latest",
     "@types/react-dom": "latest",
+    "@types/sharp": "^0.31.1",
     "autoprefixer": "^10.4.21",
     "postcss": "^8.4.49",
     "tailwindcss": "^4.1.14",

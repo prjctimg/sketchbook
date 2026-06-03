@@ -2,12 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { NextReactP5Wrapper } from '@p5-wrapper/next';
+import { LegacyP5Canvas } from './LegacyP5Canvas';
 
 interface P5WrapperProps {
   sketch?: (p: any) => void;
   className?: string;
   cdnUrls?: string[];
   code?: string;
+  legacyVersion?: string;
 }
 
 function parseCdnPackagesFromCode(code: string): string[] {
@@ -47,7 +49,7 @@ function getExternalUrls(cdnUrls: string[], code: string | undefined): string[] 
   return [...new Set([...filtered, ...codeCdnUrls])];
 }
 
-export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: P5WrapperProps) => {
+export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code, legacyVersion }: P5WrapperProps) => {
   const [scriptsReady, setScriptsReady] = useState(false);
 
   useEffect(() => {
@@ -98,6 +100,17 @@ export const P5Wrapper = React.memo(({ sketch, className, cdnUrls = [], code }: 
 
   if (!sketch) {
     return <div className={className} />;
+  }
+
+  if (legacyVersion) {
+    if (!scriptsReady) {
+      return <div className={`${className} sketch-placeholder-bg animate-pulse`} />;
+    }
+    return (
+      <div className={className}>
+        <LegacyP5Canvas sketch={sketch} version={legacyVersion} className="w-full h-full" />
+      </div>
+    );
   }
 
   if (!scriptsReady) {

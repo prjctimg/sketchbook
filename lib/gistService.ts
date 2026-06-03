@@ -89,6 +89,20 @@ function extractNpmDependencies(code: string): string[] {
   return [...new Set(deps)];
 }
 
+function extractLegacyVersion(code: string): string | undefined {
+  const patterns = [
+    /^\/\/\s*@legacy\s*([\d.]+)?\s*$/m,
+    /\/\*\s*@legacy\s*([\d.]+)?\s*\*\/$/i,
+  ];
+  for (const pattern of patterns) {
+    const match = code.match(pattern);
+    if (match) {
+      return match[1] || '1.11.3';
+    }
+  }
+  return undefined;
+}
+
 export async function fetchGistSketches(): Promise<SketchMetadata[]> {
   const gists = await fetchGists();
   const includeMarker = siteMeta.github.gistIncludeMarker?.trim();
@@ -131,6 +145,8 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
         thumbnail = jpgFile!.raw_url;
       }
 
+      const legacyVersion = code ? extractLegacyVersion(code) : undefined;
+
       const dependencies = ['p5.js'];
       if (code) {
         const npmDeps = extractNpmDependencies(code);
@@ -164,7 +180,8 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
         },
         gistUrl: gist.html_url,
         code,
-        cdnUrls
+        cdnUrls,
+        legacyVersion,
       };
     });
 

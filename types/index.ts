@@ -12,4 +12,5 @@ export interface SketchMetadata {
   gistUrl?: string;
   code?: string;
   cdnUrls?: string[];
+  legacyVersion?: string;
 }

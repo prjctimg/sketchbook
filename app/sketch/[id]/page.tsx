@@ -10,19 +10,24 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const sketch = sketches.find(s => s.id === id);
   if (!sketch) return { title: 'Not Found' };
 
+  const ogUrl = `/api/og/${id}`;
+
   return {
     title: `${sketch.title} | ${siteMeta.site.title}`,
     description: sketch.description,
     openGraph: {
       title: sketch.title,
       description: sketch.description,
-      images: [{ url: sketch.thumbnail || siteMeta.site.image, width: 1200, height: 630 }],
+      images: [{ url: ogUrl, width: 1200, height: 630 }],
     },
     twitter: {
       card: 'summary_large_image',
       title: sketch.title,
       description: sketch.description,
-      images: [sketch.thumbnail || siteMeta.site.image],
+      images: [ogUrl],
+    },
+    alternates: {
+      canonical: `/sketch/${id}`,
     },
   };
 }
