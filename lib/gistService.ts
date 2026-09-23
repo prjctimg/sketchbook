@@ -32,10 +32,20 @@ interface GistComment {
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_USER = siteMeta.github.username;
 
+// Optional token from the deployment/build environment (e.g. Vercel).
+// Attached to api.github.com requests to raise the rate limit from
+// 60 to 5,000 requests/hour and to read gists/comments under that user.
+// This must live server-side only — never expose it with a NEXT_PUBLIC_ prefix.
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+
+function githubFetchInit(): RequestInit {
+  return GITHUB_TOKEN
+    ? { cache: 'no-store', headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } }
+    : { cache: 'no-store' };
+}
+
 async function fetchGists(): Promise<Gist[]> {
-  const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`, {
-    cache: 'no-store',
-  });
+  const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`, githubFetchInit());
   if (!response.ok) {
     throw new Error(`Failed to fetch gists: ${response.status}`);
   }
@@ -43,9 +53,7 @@ async function fetchGists(): Promise<Gist[]> {
 }
 
 async function fetchGistComments(gistId: string): Promise<GistComment[]> {
-  const response = await fetch(`${GITHUB_API_BASE}/gists/${gistId}/comments`, {
-    cache: 'no-store',
-  });
+  const response = await fetch(`${GITHUB_API_BASE}/gists/${gistId}/comments`, githubFetchInit());
   if (!response.ok) {
     return [];
   }

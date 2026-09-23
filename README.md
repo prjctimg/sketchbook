@@ -25,6 +25,23 @@ Edit the `sitemeta.json` file to configure your sketchbook:
 }
 ```
 
+### GitHub token (optional)
+
+The site always fetches gists live (never cached), which hits the
+unauthenticated GitHub API rate limit of **60 requests/hour per IP**. To
+raise that to 5,000 requests/hour, set a `GITHUB_TOKEN` (or `GH_TOKEN`)
+environment variable in your deployment/build environment — e.g. on Vercel,
+add it under **Project Settings → Environment Variables**:
+
+```
+GITHUB_TOKEN=ghp_your_token
+```
+
+The token must belong to — or have access to — the account specified as
+`github.username` above. It is read **server-side only**; never prefix it
+with `NEXT_PUBLIC_`, which would leak it into the client bundle. See
+`.env.example`.
+
 ### Using GitHub Gists
 
 Each gist must contain a `sketch.js` file. Optional files:
