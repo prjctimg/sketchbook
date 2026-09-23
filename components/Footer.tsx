@@ -50,7 +50,7 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
         </div>
 
         {/* Copyright Line */}
-        <div className="flex items-center space-x-2 font-mono text-xs opacity-70 uppercase tracking-widest">
+        <div className="flex items-center space-x-2 font-mono text-xs opacity-70 tracking-widest">
           <a href={WHAT_IS_SKETCHBOOK_URL} className="hover:text-primary transition-colors">What&apos;s a sketchbook ?</a>
           <span>·</span>
           <span>&copy; {new Date().getFullYear()},</span>

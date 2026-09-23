@@ -183,7 +183,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
         <div className="md:w-1/12 mb-8 md:mb-0 flex flex-col space-y-4">
           <button
             onClick={handleBack}
-            className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity rounded-lg"
+            className="flex items-center space-x-2 font-mono-sm tracking-widest opacity-60 hover:opacity-100 transition-opacity rounded-lg"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Gallery</span>
@@ -196,7 +196,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 whileHover={!!prevId ? { scale: 1.02 } : {}}
                 whileTap={!!prevId ? { scale: 0.97 } : {}}
                 transition={{ duration: duration.micro, ease: easing.standard }}
-                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${!!prevId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+                className={`flex items-center space-x-1 font-mono-xs tracking-widest transition-opacity rounded-lg ${!!prevId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
               >
                 <ChevronLeft className="w-3 h-3" />
                 <span>Prev</span>
@@ -207,7 +207,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 whileHover={!!nextId ? { scale: 1.02 } : {}}
                 whileTap={!!nextId ? { scale: 0.97 } : {}}
                 transition={{ duration: duration.micro, ease: easing.standard }}
-                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity rounded-lg ${!!nextId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+                className={`flex items-center space-x-1 font-mono-xs tracking-widest transition-opacity rounded-lg ${!!nextId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
               >
                 <span>Next</span>
                 <ChevronRight className="w-3 h-3" />
@@ -225,7 +225,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
             transition={{ duration: duration.medium, ease: easing.decelerate }}
             className="lg:col-span-8 flex justify-between items-end mb-4 border-b border-outline/10 pb-4"
           >
-            <h2 className="font-mono text-xl lg:text-2xl font-medium tracking-tighter uppercase">{sketch.title}</h2>
+            <h2 className="font-mono text-xl lg:text-2xl font-medium tracking-tighter">{sketch.title}</h2>
             <div className="text-right">
               <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-1">sketched on</span>
               <span className="font-mono-sm font-medium">{sketch.date}</span>
@@ -258,7 +258,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.97 }}
                     transition={{ duration: duration.micro, ease: easing.standard }}
-                    className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
+                    className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
                   >
                     {shareStatus === 'capturing' || shareStatus === 'uploading' ? (
                       <span className="w-4 h-4 border-2 border-on-surface border-t-transparent rounded-full animate-spin" />
@@ -306,7 +306,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   transition={{ duration: duration.micro, ease: easing.standard }}
-                  className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
+                  className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Refresh</span>
@@ -316,7 +316,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   transition={{ duration: duration.micro, ease: easing.standard }}
-                  className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm uppercase tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
+                  className="bg-surface-container-lowest border border-outline/20 px-4 py-2 flex items-center space-x-2 font-mono-sm tracking-widest rounded-lg transition-colors hover:bg-surface-container-high"
                 >
                   {isFullscreen ? (
                     <>
@@ -353,7 +353,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                     <div className="flex items-center space-x-2">
                       <button
                         onClick={runCode}
-                        className="font-mono-xs uppercase tracking-widest px-3 py-1.5 bg-primary text-on-primary transition-colors hover:bg-primary/90"
+                        className="font-mono-xs tracking-widest px-3 py-1.5 bg-primary text-on-primary transition-colors hover:bg-primary/90"
                       >
                         Play
                       </button>
@@ -467,7 +467,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 whileTap={{ scale: 0.97 }}
                 transition={{ duration: duration.micro, ease: easing.standard }}
                 onClick={() => sketch.gistUrl && window.open(sketch.gistUrl, '_blank')}
-                className="w-full bg-primary text-on-primary font-mono-sm uppercase tracking-widest py-4 rounded-lg transition-opacity hover:opacity-90 flex items-center justify-center space-x-2"
+                className="w-full bg-primary text-on-primary font-mono-sm tracking-widest py-4 rounded-lg transition-opacity hover:opacity-90 flex items-center justify-center space-x-2"
               >
                 <Github size={16} />
                 <span>Source</span>
@@ -477,7 +477,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 whileTap={{ scale: 0.97 }}
                 transition={{ duration: duration.micro, ease: easing.standard }}
                 onClick={() => setShowCode(!showCode)}
-                className={`w-full font-mono-sm uppercase tracking-widest py-4 rounded-lg transition-all flex items-center justify-center space-x-2 border ${showCode
+                className={`w-full font-mono-sm tracking-widest py-4 rounded-lg transition-all flex items-center justify-center space-x-2 border ${showCode
                   ? 'bg-on-surface text-surface border-on-surface'
                   : 'bg-transparent text-on-surface border-outline hover:bg-on-surface hover:text-surface'
                   }`}
@@ -495,7 +495,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
         <div className="max-w-[1600px] mx-auto flex items-center justify-between">
           <button
             onClick={handleBack}
-            className="flex items-center space-x-2 font-mono-sm uppercase tracking-widest opacity-60 hover:opacity-100 transition-opacity"
+            className="flex items-center space-x-2 font-mono-sm tracking-widest opacity-60 hover:opacity-100 transition-opacity"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Gallery</span>
@@ -508,7 +508,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 whileHover={!!prevId ? { scale: 1.02 } : {}}
                 whileTap={!!prevId ? { scale: 0.97 } : {}}
                 transition={{ duration: duration.micro, ease: easing.standard }}
-                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity ${!!prevId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+                className={`flex items-center space-x-1 font-mono-xs tracking-widest transition-opacity ${!!prevId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
               >
                 <ChevronLeft className="w-3 h-3" />
                 <span>Prev</span>
@@ -519,7 +519,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 whileHover={!!nextId ? { scale: 1.02 } : {}}
                 whileTap={!!nextId ? { scale: 0.97 } : {}}
                 transition={{ duration: duration.micro, ease: easing.standard }}
-                className={`flex items-center space-x-1 font-mono-xs uppercase tracking-widest transition-opacity ${!!nextId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
+                className={`flex items-center space-x-1 font-mono-xs tracking-widest transition-opacity ${!!nextId ? 'opacity-60 hover:opacity-100' : 'opacity-20 cursor-not-allowed'}`}
               >
                 <span>Next</span>
                 <ChevronRight className="w-3 h-3" />

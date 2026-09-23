@@ -60,7 +60,7 @@ export default function HomeClient({ sketches }: { sketches: SketchMetadata[] })
                   <div className="mb-3">
                     <span className="font-mono-sm uppercase tracking-widest opacity-40 bg-tertiary-container px-3 py-1 text-on-surface font-normal rounded-lg">RECENT</span>
                   </div>
-                  <h2 className="font-mono text-[2rem] md:text-[2rem] font-normal editorial-headline uppercase">
+                  <h2 className="font-mono text-[2rem] md:text-[2rem] font-normal editorial-headline">
                     {sketches[0].title.split(' ').slice(0, 2).join(' ')}<br />
                     {sketches[0].title.split(' ').slice(2).join(' ')}
                   </h2>
@@ -69,7 +69,7 @@ export default function HomeClient({ sketches }: { sketches: SketchMetadata[] })
                     whileTap={{ scale: 0.97 }}
                     transition={{ duration: duration.micro, ease: easing.standard }}
                     onClick={() => handleSketchClick(sketches[0].id)}
-                    className="bg-primary text-on-primary font-mono-sm uppercase tracking-widest px-10 py-4 rounded-lg shadow-sm hover:shadow-md transition-shadow"
+                    className="bg-primary text-on-primary font-mono-sm tracking-widest px-10 py-4 rounded-lg shadow-sm hover:shadow-md transition-shadow"
                   >
                     Preview
                   </motion.button>

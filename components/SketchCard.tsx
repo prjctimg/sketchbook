@@ -86,7 +86,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
 
       <div className="flex flex-col space-y-1 p-4">
         <div className="flex justify-between items-start">
-          <h3 className="font-mono text-base uppercase tracking-tight truncate max-w-[85%]">{sketch.title}</h3>
+          <h3 className="font-mono text-base tracking-tight truncate max-w-[85%]">{sketch.title}</h3>
         </div>
         <div className="flex items-center space-x-2">
           <span className="w-2 h-2 rounded-sm bg-primary shrink-0"></span>
