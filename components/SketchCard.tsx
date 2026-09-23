@@ -47,7 +47,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-surface-container-highest">
         {usesNoLoop && (
-          <div className="absolute top-3 left-3 z-20 flex items-center gap-1 px-2 py-1 bg-amber-400/80 dark:bg-amber-600/80 rounded text-[0.6rem] font-mono-xs uppercase tracking-widest text-amber-900 dark:text-amber-50">
+          <div className="absolute top-3 left-3 z-20 flex items-center gap-1 px-2 py-1 bg-amber-400/80 dark:bg-amber-600/80 rounded text-[0.6rem] font-mono-xs tracking-widest text-amber-900 dark:text-amber-50">
             <AlertTriangle className="w-3 h-3" />
             <span>noLoop</span>
           </div>
@@ -90,7 +90,7 @@ export const SketchCard: React.FC<SketchCardProps> = ({ sketch, onClick, classNa
         </div>
         <div className="flex items-center space-x-2">
           <span className="w-2 h-2 rounded-sm bg-primary shrink-0"></span>
-          <span className="font-mono-xs opacity-60 uppercase tracking-widest">{sketch.date}</span>
+          <span className="font-mono-xs opacity-60 tracking-widest">{sketch.date}</span>
         </div>
       </div>
     </motion.div>

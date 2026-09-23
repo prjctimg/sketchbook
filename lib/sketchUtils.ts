@@ -32,7 +32,7 @@ export const wrapSketchCode = (code: string) => {
         p.fill(0);
         p.textAlign(p.CENTER, p.CENTER);
         p.textSize(16);
-        p.text('SKETCH_LOAD_ERROR', p.width / 2, p.height / 2);
+        p.text('Sketch load error', p.width / 2, p.height / 2);
       };
     }
   };

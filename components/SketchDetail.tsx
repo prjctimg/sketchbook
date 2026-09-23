@@ -227,7 +227,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
           >
             <h2 className="font-mono text-xl lg:text-2xl font-medium tracking-tighter">{sketch.title}</h2>
             <div className="text-right">
-              <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-1">sketched on</span>
+              <span className="font-mono-xs tracking-widest opacity-40 block mb-1">sketched on</span>
               <span className="font-mono-sm font-medium">{sketch.date}</span>
             </div>
           </motion.div>
@@ -347,8 +347,8 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 >
                   <div className="flex justify-between items-center px-4 py-3 border-b border-outline/10 bg-surface-container">
                     <div className="flex items-center space-x-3">
-                      <span className="font-mono-sm uppercase tracking-widest opacity-60">Source</span>
-                      <span className="font-mono-xs uppercase tracking-widest opacity-40">|</span>
+                      <span className="font-mono-sm tracking-widest opacity-60">Source</span>
+                      <span className="font-mono-xs tracking-widest opacity-40">|</span>
                     </div>
                     <div className="flex items-center space-x-2">
                       <button
@@ -387,7 +387,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
           <div className="lg:col-span-4 space-y-12">
             <section>
               <div className="mb-4">
-                <span className="bg-primary-container text-primary font-mono-sm uppercase tracking-widest font-medium px-3 py-1 rounded-lg">Description</span>
+                <span className="bg-primary-container text-primary font-mono-sm tracking-widest font-medium px-3 py-1 rounded-lg">Description</span>
               </div>
               <div className="font-mono leading-relaxed opacity-80 text-justify max-h-[300px] overflow-y-auto">
                 <Markdown components={markdownComponents}>{sketch.description}</Markdown>
@@ -401,7 +401,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                 onClick={() => setShowTechDetails(!showTechDetails)}
                 className="w-full flex items-center justify-between py-2 group"
               >
-                <span className="font-mono-xs uppercase tracking-widest opacity-40 group-hover:opacity-60 transition-opacity">
+                <span className="font-mono-xs tracking-widest opacity-40 group-hover:opacity-60 transition-opacity">
                   Technical Details
                   {totalSymbols > 0 && (
                     <span className="ml-2 font-mono-xs opacity-40">{totalSymbols} symbols</span>
@@ -426,17 +426,17 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                   >
                     <div className="pt-4 space-y-6">
                       <div>
-                        <span className="font-mono-xs uppercase tracking-widest opacity-40 block">Uses</span>
+                        <span className="font-mono-xs tracking-widest opacity-40 block">Uses</span>
                         <span className="font-mono-sm">{sketch.technicalDetails.dependencies.join(', ')}</span>
                       </div>
 
                       {groupedSymbols.length > 0 && (
                         <div className="border-t border-outline/10 pt-5">
-                          <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-3">Symbols</span>
+                          <span className="font-mono-xs tracking-widest opacity-40 block mb-3">Symbols</span>
                           <div className="space-y-3">
                             {groupedSymbols.map(([category, symbols]) => (
                               <div key={category}>
-                                <span className="font-mono-xs uppercase tracking-widest opacity-30 block mb-1.5">{category}</span>
+                                <span className="font-mono-xs tracking-widest opacity-30 block mb-1.5">{category}</span>
                                 <div className="flex flex-wrap gap-1.5">
                                   {symbols.map((sym) => (
                                     <a

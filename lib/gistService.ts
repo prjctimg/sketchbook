@@ -68,13 +68,13 @@ function getFirstCommentText(comments: GistComment[]): string | null {
 
 function generateTitleFromDescription(description: string | null, gistId: string): string {
   if (!description || description.trim() === '') {
-    return `SKETCH_${gistId.slice(0, 8).toUpperCase()}`;
+    return `Sketch ${gistId.slice(0, 8)}`;
   }
   const firstLine = description.split('\n')[0].trim();
   if (firstLine.length > 50) {
-    return firstLine.slice(0, 50).toUpperCase() + '...';
+    return firstLine.slice(0, 50) + '...';
   }
-  return firstLine.toUpperCase();
+  return firstLine;
 }
 
 async function fetchSketchCode(rawUrl: string): Promise<string> {

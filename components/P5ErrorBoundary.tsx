@@ -32,7 +32,7 @@ export class P5ErrorBoundary extends Component<P5ErrorBoundaryProps, P5ErrorBoun
       return (
         <div className="w-full h-full flex items-center justify-center bg-surface-container-highest rounded-xl">
           <div className="text-center p-6">
-            <span className="font-mono-xs uppercase tracking-widest opacity-40 block mb-2">
+            <span className="font-mono-xs tracking-widest opacity-40 block mb-2">
               Sketch failed to load
             </span>
             <span className="font-mono-xs opacity-30 block">

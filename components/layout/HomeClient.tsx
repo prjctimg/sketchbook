@@ -58,7 +58,7 @@ export default function HomeClient({ sketches }: { sketches: SketchMetadata[] })
                   className="lg:col-span-3 space-y-8"
                 >
                   <div className="mb-3">
-                    <span className="font-mono-sm uppercase tracking-widest opacity-40 bg-tertiary-container px-3 py-1 text-on-surface font-normal rounded-lg">RECENT</span>
+                    <span className="font-mono-sm tracking-widest opacity-40 bg-tertiary-container px-3 py-1 text-on-surface font-normal rounded-lg">Recent</span>
                   </div>
                   <h2 className="font-mono text-[2rem] md:text-[2rem] font-normal editorial-headline">
                     {sketches[0].title.split(' ').slice(0, 2).join(' ')}<br />
@@ -89,7 +89,7 @@ export default function HomeClient({ sketches }: { sketches: SketchMetadata[] })
           <section className="px-base py-16 md:px-base lg:px-base mb-32">
             <div className="max-w-7xl mx-auto">
               <div className="flex justify-between items-center mb-10 border-b border-outline/10 pb-6">
-                <h3 className="font-mono text-sm uppercase tracking-widest opacity-60">Gallery</h3>
+                <h3 className="font-mono text-sm tracking-widest opacity-60">Gallery</h3>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
@@ -143,7 +143,7 @@ export default function HomeClient({ sketches }: { sketches: SketchMetadata[] })
                   </>
                 ) : (
                   <div className="col-span-12 py-32 text-center border border-outline/20 rounded-xl">
-                    <span className="font-mono text-xs opacity-40 uppercase tracking-widest">No active gists.</span>
+                    <span className="font-mono text-xs opacity-40 tracking-widest">No active gists.</span>
                   </div>
                 )}
               </div>

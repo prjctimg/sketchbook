@@ -38,7 +38,7 @@ export async function generateOgImage(title: string): Promise<Buffer> {
         font-weight="400"
         fill="#888888"
         letter-spacing="4"
-      >SKCHBK</text>
+      >skchbk</text>
       <rect x="60" y="100" width="40" height="2" fill="#e94560"/>
     </svg>
   `;
@@ -104,7 +104,7 @@ export async function composeOgImage(
         font-weight="400"
         fill="#888888"
         letter-spacing="4"
-      >SKCHBK</text>
+      >skchbk</text>
     </svg>
   `;
 
