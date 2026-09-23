@@ -33,7 +33,9 @@ const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_USER = siteMeta.github.username;
 
 async function fetchGists(): Promise<Gist[]> {
-  const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`);
+  const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`, {
+    cache: 'no-store',
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch gists: ${response.status}`);
   }
@@ -41,7 +43,9 @@ async function fetchGists(): Promise<Gist[]> {
 }
 
 async function fetchGistComments(gistId: string): Promise<GistComment[]> {
-  const response = await fetch(`${GITHUB_API_BASE}/gists/${gistId}/comments`);
+  const response = await fetch(`${GITHUB_API_BASE}/gists/${gistId}/comments`, {
+    cache: 'no-store',
+  });
   if (!response.ok) {
     return [];
   }
@@ -66,7 +70,7 @@ function generateTitleFromDescription(description: string | null, gistId: string
 }
 
 async function fetchSketchCode(rawUrl: string): Promise<string> {
-  const response = await fetch(rawUrl);
+  const response = await fetch(rawUrl, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error(`Failed to fetch sketch code: ${response.status}`);
   }
@@ -172,6 +176,7 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
         title: generateTitleFromDescription(gist.description, gist.id),
         description: additionalInfo || description,
         date: formatDate(gist.created_at),
+        updatedAt: gist.updated_at,
         tags: [] as string[],
         thumbnail,
         technicalDetails: {

@@ -3,6 +3,7 @@ export interface SketchMetadata {
   title: string;
   description: string;
   date: string;
+  updatedAt: string;
   tags: string[];
   thumbnail: string;
   technicalDetails: {
