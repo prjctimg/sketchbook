@@ -7,7 +7,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, Minimize2, RotateCcw, 
 import { SketchMetadata } from '@/types';
 import { P5Wrapper } from './P5Wrapper';
 import { wrapSketchCode } from '@/lib/sketchUtils';
-import { findUsedP5Symbols } from '@/lib/p5ApiSymbols';
+import { findUsedP5Symbols, type UsedP5Symbol } from '@/lib/p5ApiSymbols';
 import { easing, duration } from '@/lib/motion';
 import { NoLoopWarning } from './FESBanner';
 import { Footer } from '@/components/Footer';
@@ -134,8 +134,8 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
     [sketch.code]
   );
 
-  const groupedSymbols: [string, { name: string; category: string }[]][] = useMemo(() => {
-    const map = new Map<string, { name: string; category: string }[]>();
+  const groupedSymbols: [string, UsedP5Symbol[]][] = useMemo(() => {
+    const map = new Map<string, UsedP5Symbol[]>();
     for (const sym of usedSymbols) {
       const existing = map.get(sym.category);
       if (existing) {
