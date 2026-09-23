@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { Navbar } from '@/components/Navbar';
-import { Hero } from '@/components/Hero';
 import { SketchCard } from '@/components/SketchCard';
 import { SketchMetadata } from '@/types';
 import { Footer } from '@/components/Footer';
@@ -49,8 +48,6 @@ export default function HomeClient({ sketches }: { sketches: SketchMetadata[] })
           transition={{ duration: duration.medium, ease: easing.standard }}
           className="flex-grow"
         >
-          <Hero />
-
           {sketches.length > 0 && (
             <section className="bg-surface-container-low px-base py-24 md:px-base lg:px-base mb-12 overflow-hidden border-b border-outline/10">
               <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-24 items-center">

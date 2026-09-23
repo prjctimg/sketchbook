@@ -1,8 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Monitor, Moon, Sun, Github } from 'lucide-react';
-import siteMeta from '@/sitemeta.json';
+import { Monitor, Moon, Sun } from 'lucide-react';
 
 interface FooterProps {
   theme: string;
@@ -10,7 +9,7 @@ interface FooterProps {
 }
 
 const WHAT_IS_SKETCHBOOK_URL = 'https://prjctimg.me/blg/on-keeping-a-sketchbook';
-const AUTHOR_GITHUB_URL = `https://github.com/${siteMeta.github.username}`;
+const AUTHOR_SITE_URL = 'https://prjctimg.me';
 
 export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
   return (
@@ -50,18 +49,13 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
           />
         </div>
 
-        {/* Build Info */}
-        <div className="font-mono-sm tracking-tight opacity-90">
-          build: {(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7)}
-        </div>
-
         {/* Copyright Line */}
         <div className="flex items-center space-x-2 font-mono text-xs opacity-70 uppercase tracking-widest">
           <a href={WHAT_IS_SKETCHBOOK_URL} className="hover:text-primary transition-colors">What&apos;s a sketchbook ?</a>
           <span>·</span>
           <span>&copy; {new Date().getFullYear()},</span>
-          <a href={AUTHOR_GITHUB_URL} className="hover:text-primary transition-colors">
-            <Github size={14} />
+          <a href={AUTHOR_SITE_URL} className="hover:text-primary transition-colors">
+            prjctimg
           </a>
         </div>
       </div>

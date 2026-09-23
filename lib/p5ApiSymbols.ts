@@ -1,6 +1,7 @@
 export interface UsedP5Symbol {
   name: string;
   category: string;
+  url: string;
 }
 
 const SYMBOLS: [string, string][] = [
@@ -250,6 +251,58 @@ const SYMBOLS: [string, string][] = [
   ['focused', 'Properties'],
 ];
 
+// Symbols documented only on the official p5.js v1 reference (removed or
+// undocumented on the current v2 reference).
+const V1_ONLY_SYMBOLS = new Set([
+  'contour',
+  'curve',
+  'curvePoint',
+  'curveTangent',
+  'curveTightness',
+  'curveVertex',
+  'noDebug',
+  'popMatrix',
+  'preload',
+  'println',
+  'pushMatrix',
+  'quadraticVertex',
+  'soundFormats',
+  'touchEnded',
+  'touchMoved',
+  'touchStarted',
+]);
+
+// p5.Element methods live under their own class page on the reference.
+const ELEMENT_METHODS = new Set([
+  'addClass',
+  'attribute',
+  'center',
+  'child',
+  'drop',
+  'hide',
+  'html',
+  'parent',
+  'position',
+  'removeClass',
+  'show',
+  'style',
+  'toggleClass',
+  'value',
+]);
+
+const REFERENCE_BASE = 'https://p5js.org/reference';
+
+export function referenceUrl(name: string, category: string): string {
+  if (V1_ONLY_SYMBOLS.has(name)) return `${REFERENCE_BASE}/#/p5/${name}`;
+  if (category === 'Constants') return `${REFERENCE_BASE}/p5/constants/${name}/`;
+  if (category === 'Vector' && name !== 'createVector') {
+    return `${REFERENCE_BASE}/p5.Vector/${name}/`;
+  }
+  if (ELEMENT_METHODS.has(name)) return `${REFERENCE_BASE}/p5.Element/${name}/`;
+  if (name === 'resize') return `${REFERENCE_BASE}/p5.Image/${name}/`;
+  return `${REFERENCE_BASE}/p5/${name}/`;
+}
+
 export function findUsedP5Symbols(code: string): UsedP5Symbol[] {
   const result: UsedP5Symbol[] = [];
   const seen = new Set<string>();
@@ -259,7 +312,7 @@ export function findUsedP5Symbols(code: string): UsedP5Symbol[] {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp(`\\b${escaped}\\b`);
     if (pattern.test(code)) {
-      result.push({ name, category });
+      result.push({ name, category, url: referenceUrl(name, category) });
       seen.add(name);
     }
   }

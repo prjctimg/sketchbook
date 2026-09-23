@@ -441,7 +441,7 @@ export const SketchDetail: React.FC<SketchDetailProps> = ({ sketch, prevId, next
                                   {symbols.map((sym) => (
                                     <a
                                       key={sym.name}
-                                      href={`https://p5js.org/reference/#/p5/${sym.name}`}
+                                      href={sym.url}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="font-mono-xs px-2 py-1 bg-surface-container-highest hover:bg-primary-container hover:text-primary transition-colors rounded"
