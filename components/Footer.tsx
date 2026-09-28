@@ -50,13 +50,15 @@ export const Footer: React.FC<FooterProps> = ({ theme, setTheme }) => {
         </div>
 
         {/* Copyright Line */}
-        <div className="flex items-center space-x-2 font-mono text-xs opacity-70 tracking-widest">
+        <div className="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-2 font-mono text-xs opacity-70 tracking-widest text-center">
           <a href={WHAT_IS_SKETCHBOOK_URL} className="hover:text-primary transition-colors">What&apos;s a sketchbook ?</a>
-          <span>·</span>
-          <span>&copy; {new Date().getFullYear()},</span>
-          <a href={AUTHOR_SITE_URL} className="hover:text-primary transition-colors">
-            prjctimg
-          </a>
+          <span className="hidden sm:inline">·</span>
+          <div className="flex items-center space-x-1">
+            <span>&copy; {new Date().getFullYear()},</span>
+            <a href={AUTHOR_SITE_URL} className="hover:text-primary transition-colors">
+              prjctimg
+            </a>
+          </div>
         </div>
       </div>
     </footer>
