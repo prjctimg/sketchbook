@@ -79,6 +79,14 @@ const sketch = (p) => {
 - Declare CDN dependencies with `// deps:` at the top (comma-separated npm package names)
 - Define event handlers as instance methods: `p.mousePressed = () => {}` instead of `function mousePressed()`
 
+## Contributors
+
+<!-- CONTRIBUTORS -->
+<p align="left">
+  <a href="https://github.com/prjctimg"><img src="https://github.com/prjctimg.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="prjctimg"/></a>
+</p>
+<!-- /CONTRIBUTORS -->
+
 ## License
 
 (c) 2026, prjctimg — GPL-3.0
