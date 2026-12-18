@@ -481,24 +481,59 @@ function createP5Instance(code, container, options = {}) {
   const P5 = options.p5 || window.p5;
   if (!P5) throw new Error('p5 not available');
 
+  const interactionEvents = [
+    'mousePressed','mouseReleased','mouseMoved','mouseDragged','mouseClicked','mouseWheel','doubleClicked',
+    'keyPressed','keyReleased','keyTyped',
+    'touchStarted','touchMoved','touchEnded'
+  ];
+
   let instance = null;
   instance = new P5((p) => {
     sketchFn(p);
 
-    // For gallery previews: render one frame then stop to save CPU.
     if (options.preview) {
-      const originalSetup = p.setup;
-      p.setup = function (...args) {
-        const result = typeof originalSetup === 'function' ? originalSetup.apply(p, args) : undefined;
-        // If the sketch already called noLoop, respect it.
-        return result;
-      };
+      // Gallery previews are static snapshots: no interaction handlers and no
+      // window-resize churn. Stop after the first frame to save CPU.
+      for (const name of [...interactionEvents, 'windowResized']) {
+        if (typeof p[name] === 'function') p[name] = undefined;
+      }
+
       const originalDraw = p.draw;
       p.draw = function (...args) {
         if (typeof originalDraw === 'function') originalDraw.apply(p, args);
         if (!options.keepRunning) {
           try { p.noLoop(); } catch {}
         }
+      };
+      return;
+    }
+
+    // Live detail preview: keep events scoped to the preview pane.
+    const isActive = () => {
+      const active = document.activeElement;
+      return container.matches(':hover') || container.contains(active) || (active === document.body);
+    };
+    const isFocused = () => {
+      const active = document.activeElement;
+      return container.matches(':hover') || container.contains(active);
+    };
+
+    for (const name of interactionEvents) {
+      if (typeof p[name] !== 'function') continue;
+      const original = p[name];
+      const gate = name.startsWith('key') ? isFocused : isActive;
+      p[name] = function (...args) {
+        if (!gate()) return true;
+        return original.apply(this, args);
+      };
+    }
+
+    // Keep resize local to the canvas container instead of forcing window size.
+    if (typeof p.windowResized === 'function') {
+      const originalResize = p.windowResized;
+      p.windowResized = function (...args) {
+        if (!container.isConnected) return;
+        return originalResize.apply(this, args);
       };
     }
   }, container);
@@ -884,7 +919,6 @@ function renderHome(sketches) {
   }
 
   const featured = sketches[0];
-  const rest = sketches.slice(1);
 
   els.main.innerHTML = `
     <section class="hero">
@@ -897,11 +931,10 @@ function renderHome(sketches) {
             <span>${escapeHtml((featured.technicalDetails?.dependencies || []).join(', '))}</span>
           </div>
           <button class="btn-primary" id="hero-open">
-            <span>Preview</span>
+            <span>Open sketch</span>
             ${icon('chevronRight')}
           </button>
         </div>
-        <div class="hero-preview" id="hero-preview"></div>
       </div>
     </section>
 
@@ -915,11 +948,6 @@ function renderHome(sketches) {
   `;
 
   document.getElementById('hero-open').addEventListener('click', () => goToSketch(featured.id));
-
-  const heroPreview = document.getElementById('hero-preview');
-  const heroCard = document.createElement('sketch-card');
-  heroCard.sketch = featured;
-  heroPreview.appendChild(heroCard);
 
   const grid = document.getElementById('gallery-grid');
   sketches.forEach((sketch, index) => {
@@ -981,7 +1009,7 @@ function renderDetail(sketch, index, sketches) {
           </div>
 
           <div class="canvas-panel">
-            <div class="canvas-frame" id="canvas-frame">
+            <div class="canvas-frame" id="canvas-frame" tabindex="0" aria-label="Sketch preview">
               <div id="detail-preview-host" style="width:100%;height:100%;"></div>
               <div class="canvas-actions">
                 <button class="icon-btn" id="reload-sketch" title="Reload sketch" aria-label="Reload sketch">${icon('reload')}</button>
@@ -1049,7 +1077,13 @@ function renderDetail(sketch, index, sketches) {
 
   mountPreview();
 
-  document.getElementById('reload-sketch').addEventListener('click', mountPreview);
+  const frame = document.getElementById('canvas-frame');
+  frame.addEventListener('pointerdown', () => frame.focus({ preventScroll: true }));
+
+  document.getElementById('reload-sketch').addEventListener('click', () => {
+    mountPreview();
+    frame.focus({ preventScroll: true });
+  });
 
   document.getElementById('fullscreen-sketch').addEventListener('click', async () => {
     const frame = document.getElementById('canvas-frame');
