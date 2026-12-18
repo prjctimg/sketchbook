@@ -927,3 +927,80 @@ sketch-card .canvas-mount {
 sketch-card .p5Canvas {
   display: block;
 }
+
+/* Markdown content */
+.md-content {
+  white-space: normal;
+}
+.md-content > *:first-child { margin-top: 0; }
+.md-content > *:last-child { margin-bottom: 0; }
+.md-content p,
+.md-content ul,
+.md-content ol,
+.md-content blockquote,
+.md-content pre,
+.md-content h1,
+.md-content h2,
+.md-content h3,
+.md-content h4,
+.md-content h5,
+.md-content h6 {
+  margin: 0 0 0.9em;
+}
+.md-content h1,
+.md-content h2,
+.md-content h3,
+.md-content h4 {
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-on-surface);
+}
+.md-content h1 { font-size: 1.25rem; }
+.md-content h2 { font-size: 1.1rem; }
+.md-content h3 { font-size: 1rem; }
+.md-content ul,
+.md-content ol {
+  padding-left: 1.4em;
+}
+.md-content li + li {
+  margin-top: 0.35em;
+}
+.md-content blockquote {
+  padding: 0.2em 0 0.2em 1em;
+  border-left: 3px solid var(--color-outline-variant);
+  color: var(--color-on-surface-variant);
+}
+.md-content code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--color-surface-container-high);
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+}
+.md-content pre.md-code {
+  padding: 14px 16px;
+  overflow: auto;
+  background: #111827;
+  color: #e5e7eb;
+  border-radius: 10px;
+}
+.md-content pre.md-code code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  white-space: pre;
+}
+.md-content a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.md-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.md-empty {
+  color: var(--color-on-surface-variant);
+}

@@ -622,11 +622,69 @@ class P5Preview extends HTMLElement {
         keepRunning: !this._preview,
         p5: P5,
       });
+
+      if (this._preview) {
+        this._freezeWhenReady(mount, token);
+      }
     } catch (err) {
       console.error('[skchbk] Preview mount failed', err);
       if (token !== this._mountToken) return;
       this.innerHTML = '<div class="status-box error" style="margin:16px;">Failed to load sketch preview.</div>';
     }
+  }
+
+  _freezeWhenReady(mount, token) {
+    let attempts = 0;
+    const maxAttempts = 120; // ~2s at 60fps
+
+    const tryFreeze = () => {
+      if (token !== this._mountToken || !this.isConnected) return;
+
+      const canvas = mount.querySelector('canvas');
+      attempts += 1;
+
+      if (!canvas) {
+        if (attempts < maxAttempts) {
+          requestAnimationFrame(tryFreeze);
+        } else {
+          // Give up waiting; stop the loop to limit CPU.
+          try { this._instance?.noLoop?.(); } catch {}
+        }
+        return;
+      }
+
+      // Wait a couple frames so the first draw has actually painted.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (token !== this._mountToken || !this.isConnected) return;
+          try {
+            const url = canvas.toDataURL('image/png');
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = 'Sketch preview';
+            img.className = 'preview-still';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            img.style.width = '100%';
+            img.style.height = '100%';
+            img.style.objectFit = 'contain';
+            img.style.display = 'block';
+
+            // Stop and remove the p5 instance to free memory.
+            try { this._instance?.remove?.(); } catch {}
+            this._instance = null;
+
+            mount.replaceChildren(img);
+          } catch (err) {
+            // Canvas may be tainted; keep it but stop the loop.
+            console.warn('[skchbk] Could not snapshot preview, stopping loop instead.', err);
+            try { this._instance?.noLoop?.(); } catch {}
+          }
+        });
+      });
+    };
+
+    requestAnimationFrame(tryFreeze);
   }
 
   reload() {
@@ -895,7 +953,7 @@ function renderDetail(sketch, index, sketches) {
           <aside class="detail-side">
             <div class="detail-block">
               <div class="detail-label">Description</div>
-              <p class="detail-description">${linkify(escapeHtml(sketch.description || 'No description'))}</p>
+              <div class="detail-description md-content">${renderMarkdown(sketch.description || '')}</div>
             </div>
 
             <div class="detail-block">
@@ -1011,6 +1069,147 @@ function linkify(escapedText) {
   return escapedText.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
     return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
   });
+}
+
+function sanitizeUrl(url) {
+  const raw = String(url || '').trim();
+  if (/^(https?:|mailto:)/i.test(raw)) return raw;
+  return '#';
+}
+
+function renderInlineMarkdown(text) {
+  let s = escapeHtml(text);
+
+  // Inline code
+  s = s.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+
+  // Images ![alt](url)
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => {
+    const src = sanitizeUrl(url.replace(/&amp;/g, '&'));
+    return `<img src="${escapeHtml(src)}" alt="${alt}" loading="lazy" />`;
+  });
+
+  // Links [text](url)
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+    const href = sanitizeUrl(url.replace(/&amp;/g, '&'));
+    return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  });
+
+  // Bold / italic
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+  s = s.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  s = s.replace(/_([^_\n]+)_/g, '<em>$1</em>');
+
+  // Bare URLs (that were not already turned into links)
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, (match, prefix, url) => {
+    if (prefix.endsWith('="') || prefix.endsWith("='")) return match;
+    return `${prefix}<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+  });
+
+  return s;
+}
+
+function renderMarkdown(text) {
+  const source = String(text || '').replace(/\r\n?/g, '\n').trim();
+  if (!source) return '<p class="md-empty">No description</p>';
+
+  // Extract fenced code blocks first.
+  const codeBlocks = [];
+  const placeholderPrefix = '@@CODEBLOCK_';
+  let tmp = source.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = codeBlocks.push({ lang: lang || '', code: code || '' }) - 1;
+    return `${placeholderPrefix}${idx}@@`;
+  });
+
+  const lines = tmp.split('\n');
+  const out = [];
+  let i = 0;
+
+  const flushParagraph = (buf) => {
+    if (!buf.length) return;
+    out.push(`<p>${buf.map(renderInlineMarkdown).join('<br />')}</p>`);
+    buf.length = 0;
+  };
+
+  let para = [];
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    const codeMatch = line.match(new RegExp(`^${placeholderPrefix}(\\d+)@@$`));
+    if (codeMatch) {
+      flushParagraph(para);
+      const block = codeBlocks[Number(codeMatch[1])];
+      const langClass = block.lang ? ` class="language-${escapeHtml(block.lang)}"` : '';
+      out.push(`<pre class="md-code"><code${langClass}>${escapeHtml(block.code.replace(/\n$/, ''))}</code></pre>`);
+      i += 1;
+      continue;
+    }
+
+    if (!line.trim()) {
+      flushParagraph(para);
+      i += 1;
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      flushParagraph(para);
+      const level = heading[1].length;
+      out.push(`<h${level}>${renderInlineMarkdown(heading[2].trim())}</h${level}>`);
+      i += 1;
+      continue;
+    }
+
+    const quote = line.match(/^>\s?(.*)$/);
+    if (quote) {
+      flushParagraph(para);
+      const quoteLines = [];
+      while (i < lines.length) {
+        const q = lines[i].match(/^>\s?(.*)$/);
+        if (!q) break;
+        quoteLines.push(q[1]);
+        i += 1;
+      }
+      out.push(`<blockquote>${renderMarkdown(quoteLines.join('\n'))}</blockquote>`);
+      continue;
+    }
+
+    const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+    if (ul) {
+      flushParagraph(para);
+      const items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^\s*[-*+]\s+(.*)$/);
+        if (!m) break;
+        items.push(`<li>${renderInlineMarkdown(m[1])}</li>`);
+        i += 1;
+      }
+      out.push(`<ul>${items.join('')}</ul>`);
+      continue;
+    }
+
+    const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (ol) {
+      flushParagraph(para);
+      const items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^\s*\d+\.\s+(.*)$/);
+        if (!m) break;
+        items.push(`<li>${renderInlineMarkdown(m[1])}</li>`);
+        i += 1;
+      }
+      out.push(`<ol>${items.join('')}</ol>`);
+      continue;
+    }
+
+    para.push(line);
+    i += 1;
+  }
+
+  flushParagraph(para);
+  return out.join('\n');
 }
 
 /* --------------------------- Routing --------------------------- */
