@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { SketchMetadata } from '@/types';
 import siteMeta from '@/sitemeta.json';
 import { loadP5JsonLibs } from './p5json';
@@ -38,27 +39,89 @@ const GITHUB_USER = siteMeta.github.username;
 // This must live server-side only — never expose it with a NEXT_PUBLIC_ prefix.
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
 
+function githubHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (GITHUB_TOKEN) {
+    headers.Authorization = `Bearer ${GITHUB_TOKEN}`;
+  }
+  return headers;
+}
+
 function githubFetchInit(): RequestInit {
-  return GITHUB_TOKEN
-    ? { cache: 'no-store', headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } }
-    : { cache: 'no-store' };
+  return { cache: 'no-store', headers: githubHeaders() };
+}
+
+function parseNextLink(linkHeader: string | null): string | null {
+  if (!linkHeader) return null;
+  for (const part of linkHeader.split(',')) {
+    const match = part.match(/<([^>]+)>;\s*rel="next"/);
+    if (match) return match[1];
+  }
+  return null;
 }
 
 async function fetchGists(): Promise<Gist[]> {
-  const response = await fetch(`${GITHUB_API_BASE}/users/${GITHUB_USER}/gists?per_page=100`, githubFetchInit());
-  if (!response.ok) {
-    throw new Error(`Failed to fetch gists: ${response.status}`);
+  const all: Gist[] = [];
+  // With a token, use the authenticated endpoint so secret gists owned by the
+  // configured account are also visible. Without a token, fall back to the
+  // public gists endpoint for the configured username.
+  const baseUrl = GITHUB_TOKEN
+    ? `${GITHUB_API_BASE}/gists?per_page=100`
+    : `${GITHUB_API_BASE}/users/${encodeURIComponent(GITHUB_USER)}/gists?per_page=100`;
+  let url: string | null = baseUrl;
+
+  // Paginate so newly created gists are never missed when the account has
+  // more than 100 gists total.
+  while (url) {
+    const response = await fetch(url, githubFetchInit());
+    if (!response.ok) {
+      const remaining = response.headers.get('x-ratelimit-remaining');
+      const reset = response.headers.get('x-ratelimit-reset');
+      const detail = remaining === '0' && reset
+        ? ` (rate limit resets at ${new Date(Number(reset) * 1000).toISOString()})`
+        : '';
+      throw new Error(`Failed to fetch gists: ${response.status}${detail}`);
+    }
+    const page: Gist[] = await response.json();
+    all.push(...page);
+    url = parseNextLink(response.headers.get('link'));
+    // Safety cap: avoid unbounded pagination on misbehaving responses.
+    if (all.length >= 500) break;
   }
-  return response.json();
+
+  // When using the authenticated endpoint, keep only gists owned by the
+  // configured user (defensive; the token should belong to that account).
+  if (GITHUB_TOKEN) {
+    return all.filter((g: any) => !g.owner || g.owner?.login?.toLowerCase() === GITHUB_USER.toLowerCase());
+  }
+
+  return all;
 }
 
 async function fetchGistComments(gistId: string): Promise<GistComment[]> {
-  const response = await fetch(`${GITHUB_API_BASE}/gists/${gistId}/comments`, githubFetchInit());
+  const response = await fetch(`${GITHUB_API_BASE}/gists/${gistId}/comments?per_page=100`, githubFetchInit());
   if (!response.ok) {
     return [];
   }
   const comments = await response.json();
-  return comments.filter((c: GistComment) => c.user.login === GITHUB_USER);
+  return comments.filter((c: GistComment) => c.user?.login === GITHUB_USER);
+}
+
+async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]);
+    }
+  };
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
 }
 
 function getFirstCommentText(comments: GistComment[]): string | null {
@@ -128,7 +191,7 @@ const FALLBACK_SKETCHES: SketchMetadata[] = [
       rendering: 'CANVAS 2D',
       dependencies: ['p5.js', 'd3-delaunay'],
     },
-    gistUrl: 'https://gist.github.com/skchr/23c0c2860a17f2a699c8a8578f826686',
+    gistUrl: 'https://gist.github.com/prjctimg/23c0c2860a17f2a699c8a8578f826686',
     cdnUrls: ['https://unpkg.com/d3-delaunay'],
     code: `// deps: d3-delaunay
 // ============================================================
@@ -256,208 +319,113 @@ const sketch = (p) => {
   };
 };`
   },
-  {
-    id: 'perlin-flow-field-demo',
-    title: 'Perlin Flow Field',
-    description: 'Dynamic kinetic vector field tracing smooth Perlin noise streamlines with responsive particles.',
-    date: 'Jun 12, 2026',
-    updatedAt: '2026-06-12T10:00:00Z',
-    tags: ['generative', 'perlin-noise', 'flow-field'],
-    thumbnail: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?w=800&auto=format&fit=crop&q=80',
-    technicalDetails: {
-      rendering: 'CANVAS 2D',
-      dependencies: ['p5.js'],
-    },
-    gistUrl: 'https://gist.github.com/skchr',
-    cdnUrls: [],
-    code: `const sketch = (p) => {
-  let particles = [];
-  const numParticles = 250;
-  const noiseScale = 0.005;
 
-  p.setup = () => {
-    p.createCanvas(p.windowWidth, p.windowHeight);
-    p.background(10, 12, 18);
-    for (let i = 0; i < numParticles; i++) {
-      particles.push({
-        x: p.random(p.width),
-        y: p.random(p.height),
-        speed: p.random(1.2, 2.5),
-        color: p.color(p.random(80, 200), p.random(180, 240), 255, 60),
-      });
-    }
-  };
-
-  p.draw = () => {
-    p.noStroke();
-    p.fill(10, 12, 18, 12);
-    p.rect(0, 0, p.width, p.height);
-
-    for (let pt of particles) {
-      const angle = p.noise(pt.x * noiseScale, pt.y * noiseScale, p.frameCount * 0.002) * p.TWO_PI * 4;
-      pt.x += p.cos(angle) * pt.speed;
-      pt.y += p.sin(angle) * pt.speed;
-
-      if (pt.x < 0) pt.x = p.width;
-      if (pt.x > p.width) pt.x = 0;
-      if (pt.y < 0) pt.y = p.height;
-      if (pt.y > p.height) pt.y = 0;
-
-      p.fill(pt.color);
-      p.circle(pt.x, pt.y, 2.5);
-    }
-  };
-
-  p.windowResized = () => {
-    p.resizeCanvas(p.windowWidth, p.windowHeight);
-    p.background(10, 12, 18);
-  };
-};`
-  },
-  {
-    id: 'harmonic-orbital-lattice',
-    title: 'Harmonic Orbital Lattice',
-    description: 'Resonant geometric oscillations drawing complex Spirograph-like harmonic patterns in real time.',
-    date: 'Jul 04, 2026',
-    updatedAt: '2026-07-04T12:00:00Z',
-    tags: ['generative', 'geometry', 'harmonics'],
-    thumbnail: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=800&auto=format&fit=crop&q=80',
-    technicalDetails: {
-      rendering: 'CANVAS 2D',
-      dependencies: ['p5.js'],
-    },
-    gistUrl: 'https://gist.github.com/skchr',
-    cdnUrls: [],
-    code: `const sketch = (p) => {
-  p.setup = () => {
-    p.createCanvas(p.windowWidth, p.windowHeight);
-    p.angleMode(p.DEGREES);
-  };
-
-  p.draw = () => {
-    p.background(14, 16, 22, 25);
-    p.translate(p.width / 2, p.height / 2);
-    p.noFill();
-
-    const t = p.frameCount * 0.8;
-    const rings = 12;
-    for (let i = 0; i < rings; i++) {
-      const radius = 40 + i * 22;
-      const wave = p.sin(t * 1.5 + i * 25) * 20;
-      p.stroke(140 + i * 9, 200 - i * 8, 255, 140);
-      p.strokeWeight(1.5);
-
-      p.beginShape();
-      for (let a = 0; a < 360; a += 6) {
-        const offset = p.cos(a * 4 + t * 2) * wave;
-        const r = radius + offset;
-        const x = r * p.cos(a);
-        const y = r * p.sin(a);
-        p.vertex(x, y);
-      }
-      p.endShape(p.CLOSE);
-    }
-  };
-
-  p.windowResized = () => {
-    p.resizeCanvas(p.windowWidth, p.windowHeight);
-  };
-};`
-  }
 ];
 
-export async function fetchGistSketches(): Promise<SketchMetadata[]> {
+async function fetchGistSketchesUncached(): Promise<SketchMetadata[]> {
   try {
     const gists = await fetchGists();
     const includeMarker = siteMeta.github.gistIncludeMarker?.trim();
 
-    const gistPromises = gists
-      .filter(gist => gist.files && gist.files['sketch.js'])
-      .map(async (gist) => {
-        const sketchFile = gist.files['sketch.js'];
+    // Only consider gists that contain a sketch.js file.
+    const sketchGists = gists.filter((gist) => gist.files && gist.files['sketch.js']);
 
-        let code: string | undefined;
-        try {
-          code = await fetchSketchCode(sketchFile.raw_url);
-        } catch (e) {
-          console.warn(`Failed to fetch code for gist ${gist.id}:`, e);
-        }
+    // Limit concurrency to avoid bursting GitHub/raw.githubusercontent.com
+    // and exhausting unauthenticated rate limits.
+    const results = await mapWithConcurrency(sketchGists, 6, async (gist) => {
+      const sketchFile = gist.files['sketch.js'];
 
-        if (includeMarker && (!code || !code.startsWith(includeMarker))) {
+      let code: string | undefined;
+      try {
+        code = await fetchSketchCode(sketchFile.raw_url);
+      } catch (e) {
+        console.warn(`[skchbk] Failed to fetch code for gist ${gist.id}:`, e);
+      }
+
+      if (includeMarker) {
+        if (!code) {
+          console.warn(`[skchbk] Skipping gist ${gist.id}: code unavailable for marker check`);
           return null;
         }
-
-        const [comments, p5jsonContent] = await Promise.all([
-          fetchGistComments(gist.id).catch(() => []),
-          gist.files['p5.json']
-            ? fetchSketchCode(gist.files['p5.json'].raw_url).catch(() => undefined)
-            : Promise.resolve(undefined)
-        ]);
-
-        const firstComment = getFirstCommentText(comments);
-
-        const description = gist.description || firstComment || 'No description';
-        const additionalInfo = firstComment && gist.description ? firstComment : null;
-
-        let cdnUrls: string[] = [];
-
-        let thumbnail = generateThumbnailFromId(gist.id);
-        if (gist.files['thumbnail.png']) {
-          thumbnail = gist.files['thumbnail.png'].raw_url;
-        } else if (gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg']) {
-          const jpgFile = gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg'];
-          thumbnail = jpgFile!.raw_url;
+        if (!code.startsWith(includeMarker)) {
+          return null;
         }
+      }
 
-        const legacyVersion = code ? extractLegacyVersion(code) : undefined;
+      const [comments, p5jsonContent] = await Promise.all([
+        fetchGistComments(gist.id).catch(() => []),
+        gist.files['p5.json']
+          ? fetchSketchCode(gist.files['p5.json'].raw_url).catch(() => undefined)
+          : Promise.resolve(undefined),
+      ]);
 
-        const dependencies = ['p5.js'];
-        if (code) {
-          const npmDeps = extractNpmDependencies(code);
-          for (const dep of npmDeps) {
-            if (!dependencies.includes(dep)) dependencies.push(dep);
-            const url = packageToCdnUrl(dep);
-            if (url && !cdnUrls.includes(url)) cdnUrls.push(url);
-          }
+      const firstComment = getFirstCommentText(comments);
+
+      const description = gist.description || firstComment || 'No description';
+      const additionalInfo = firstComment && gist.description ? firstComment : null;
+
+      const cdnUrls: string[] = [];
+
+      let thumbnail = generateThumbnailFromId(gist.id);
+      if (gist.files['thumbnail.png']) {
+        thumbnail = gist.files['thumbnail.png'].raw_url;
+      } else if (gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg']) {
+        const jpgFile = gist.files['thumbnail.jpg'] || gist.files['thumbnail.jpeg'];
+        thumbnail = jpgFile!.raw_url;
+      }
+
+      const legacyVersion = code ? extractLegacyVersion(code) : undefined;
+
+      const dependencies = ['p5.js'];
+      if (code) {
+        const npmDeps = extractNpmDependencies(code);
+        for (const dep of npmDeps) {
+          if (!dependencies.includes(dep)) dependencies.push(dep);
+          const url = packageToCdnUrl(dep);
+          if (url && !cdnUrls.includes(url)) cdnUrls.push(url);
         }
+      }
 
-        if (p5jsonContent) {
-          const p5Libs = loadP5JsonLibs(p5jsonContent);
-          for (const dep of p5Libs.dependencies) {
-            if (!dependencies.includes(dep)) dependencies.push(dep);
-          }
-          for (const url of p5Libs.cdnUrls) {
-            if (!cdnUrls.includes(url)) cdnUrls.push(url);
-          }
+      if (p5jsonContent) {
+        const p5Libs = loadP5JsonLibs(p5jsonContent);
+        for (const dep of p5Libs.dependencies) {
+          if (!dependencies.includes(dep)) dependencies.push(dep);
         }
+        for (const url of p5Libs.cdnUrls) {
+          if (!cdnUrls.includes(url)) cdnUrls.push(url);
+        }
+      }
 
-        return {
-          id: gist.id,
-          title: generateTitleFromDescription(gist.description, gist.id),
-          description: additionalInfo || description,
-          date: formatDate(gist.created_at),
-          updatedAt: gist.updated_at,
-          tags: [] as string[],
-          thumbnail,
-          technicalDetails: {
-            rendering: 'CANVAS 2D',
-            dependencies,
-          },
-          gistUrl: gist.html_url,
-          code,
-          cdnUrls,
-          legacyVersion,
-        };
-      });
+      return {
+        id: gist.id,
+        title: generateTitleFromDescription(gist.description, gist.id),
+        description: additionalInfo || description,
+        date: formatDate(gist.created_at),
+        updatedAt: gist.updated_at,
+        tags: [] as string[],
+        thumbnail,
+        technicalDetails: {
+          rendering: 'CANVAS 2D',
+          dependencies,
+        },
+        gistUrl: gist.html_url,
+        code,
+        cdnUrls,
+        legacyVersion,
+      } satisfies SketchMetadata;
+    });
 
-    const results = await Promise.all(gistPromises);
     const validGists = results.filter(Boolean) as SketchMetadata[];
 
+    // Newest-updated sketches first, regardless of API page ordering.
+    validGists.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
     if (validGists.length > 0) {
-      // Append fallback sketches if there is only 1 gist to showcase a rich gallery
-      const existingIds = new Set(validGists.map(g => g.id));
-      const additional = FALLBACK_SKETCHES.filter(f => !existingIds.has(f.id));
-      return [...validGists, ...additional];
+      // Append fallback sketches only when there is a single real gist, so the
+      // gallery still has enough cards to showcase the layout.
+      const existingIds = new Set(validGists.map((g) => g.id));
+      const additional = FALLBACK_SKETCHES.filter((f) => !existingIds.has(f.id));
+      return validGists.length === 1 ? [...validGists, ...additional] : validGists;
     }
     return FALLBACK_SKETCHES;
   } catch (error) {
@@ -465,4 +433,8 @@ export async function fetchGistSketches(): Promise<SketchMetadata[]> {
     return FALLBACK_SKETCHES;
   }
 }
+
+// Deduplicate within a single server render pass (generateMetadata + page +
+// OG route) so we don't multiply GitHub API calls per request.
+export const fetchGistSketches = cache(fetchGistSketchesUncached);
 
