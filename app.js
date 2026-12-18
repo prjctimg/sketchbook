@@ -1,0 +1,1089 @@
+/**
+ * skchbk — vanilla JS sketchbook
+ * All site logic lives in this file.
+ */
+
+const CONFIG_URL = './sitemeta.json';
+const GITHUB_API = 'https://api.github.com';
+
+const state = {
+  config: null,
+  sketches: [],
+  loading: true,
+  error: null,
+  route: parseRoute(),
+};
+
+const els = {
+  main: document.getElementById('main'),
+  brand: document.getElementById('brand-link'),
+  navMeta: document.getElementById('nav-meta'),
+  year: document.getElementById('footer-year'),
+  themeToggle: document.querySelector('.theme-toggle'),
+  themeIndicator: document.getElementById('theme-indicator'),
+};
+
+/* -------------------------- Utilities -------------------------- */
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDate(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function generateThumbnailFromId(id) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = ((hash << 5) - hash) + id.charCodeAt(i);
+    hash |= 0;
+  }
+  const hue = Math.abs(hash % 360);
+  const hue2 = (hue + 40) % 360;
+  return `https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=60&hue=${hue}&sat=${hue2}`;
+}
+
+function packageToCdnUrl(pkg) {
+  if (!pkg) return null;
+  if (pkg.startsWith('http://') || pkg.startsWith('https://')) return pkg;
+  if (pkg.includes('/')) return `https://cdn.jsdelivr.net/npm/${pkg}`;
+  return `https://unpkg.com/${pkg}`;
+}
+
+function parseP5Json(text) {
+  try {
+    const parsed = JSON.parse(text);
+    const libs = Array.isArray(parsed?.libs) ? parsed.libs : [];
+    const cdnUrls = [];
+    const dependencies = [];
+    for (const item of libs) {
+      if (typeof item !== 'string' || !item.trim()) continue;
+      const lib = item.trim();
+      if (lib.endsWith('.js') || lib.startsWith('http://') || lib.startsWith('https://')) {
+        cdnUrls.push(lib.startsWith('http') ? lib : `https://cdn.jsdelivr.net/npm/${lib}`);
+        const name = lib.split('/')[0] || lib;
+        if (!dependencies.includes(name)) dependencies.push(name);
+      } else {
+        const url = packageToCdnUrl(lib);
+        if (url) cdnUrls.push(url);
+        if (!dependencies.includes(lib)) dependencies.push(lib);
+      }
+    }
+    return { cdnUrls, dependencies };
+  } catch {
+    return { cdnUrls: [], dependencies: [] };
+  }
+}
+
+function extractNpmDependencies(code) {
+  const deps = [];
+  const patterns = [
+    /^\/\/\s*deps:\s*(.+)$/im,
+    /\/\*\s*deps:\s*(.+?)\s*\*\/$/i,
+  ];
+  for (const pattern of patterns) {
+    const match = code.match(pattern);
+    if (match) {
+      const pkgs = match[1].split(',').map((p) => p.trim()).filter(Boolean);
+      deps.push(...pkgs);
+    }
+  }
+  return [...new Set(deps)];
+}
+
+function extractLegacyVersion(code) {
+  const patterns = [
+    /^\/\/\s*@legacy\s*([\d.]+)?\s*$/m,
+    /\/\*\s*@legacy\s*([\d.]+)?\s*\*\/$/i,
+  ];
+  for (const pattern of patterns) {
+    const match = code.match(pattern);
+    if (match) return match[1] || '1.11.3';
+  }
+  return undefined;
+}
+
+function hasNoLoop(code) {
+  if (!code) return false;
+  return /\bnoLoop\s*\(/.test(code);
+}
+
+function generateTitleFromDescription(description, gistId) {
+  if (!description || !description.trim()) return `Sketch ${gistId.slice(0, 8)}`;
+  const firstLine = description.split('\n')[0].trim();
+  if (firstLine.length > 60) return firstLine.slice(0, 60) + '…';
+  return firstLine;
+}
+
+function getFirstCommentText(comments) {
+  const first = comments?.[0];
+  return first?.body || null;
+}
+
+function debounce(fn, ms) {
+  let t;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+}
+
+function setDocumentMeta(title, description) {
+  document.title = title;
+  const meta = document.querySelector('meta[name="description"]');
+  if (meta && description) meta.setAttribute('content', description);
+}
+
+function icon(name) {
+  const icons = {
+    arrowLeft: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+    chevronLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+    chevronRight: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+    external: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    github: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.98 5.24.98 11.5c0 4.85 3.15 8.96 7.52 10.41.55.1.75-.24.75-.53v-1.87c-3.06.67-3.71-1.3-3.71-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.56 1.19 3.19.91.1-.71.38-1.19.69-1.46-2.44-.28-5.01-1.22-5.01-5.43 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.92 0 0 .92-.29 3.02 1.13a10.5 10.5 0 0 1 5.5 0c2.1-1.42 3.02-1.13 3.02-1.13.6 1.52.22 2.64.11 2.92.7.77 1.13 1.75 1.13 2.95 0 4.22-2.57 5.15-5.02 5.42.39.34.74 1.01.74 2.04v3.03c0 .29.2.64.76.53A11.01 11.01 0 0 0 23.02 11.5C23.02 5.24 18.27.5 12 .5z"/></svg>',
+    reload: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+    fullscreen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+    code: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+    copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
+    alert: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  };
+  return icons[name] || '';
+}
+
+/* ------------------------ Gist fetching ------------------------ */
+
+async function fetchJson(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      ...(options.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const err = new Error(`Request failed: ${res.status} ${res.statusText}`);
+    err.status = res.status;
+    err.response = res;
+    throw err;
+  }
+  return res;
+}
+
+function parseNextLink(linkHeader) {
+  if (!linkHeader) return null;
+  for (const part of linkHeader.split(',')) {
+    const match = part.match(/<([^>]+)>;\s*rel="next"/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+async function fetchGists(username) {
+  const all = [];
+  let url = `${GITHUB_API}/users/${encodeURIComponent(username)}/gists?per_page=100`;
+  while (url) {
+    const res = await fetchJson(url);
+    const page = await res.json();
+    all.push(...page);
+    url = parseNextLink(res.headers.get('link'));
+    if (all.length >= 500) break;
+  }
+  return all;
+}
+
+async function fetchText(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
+  return res.text();
+}
+
+async function fetchGistComments(gistId) {
+  try {
+    const res = await fetchJson(`${GITHUB_API}/gists/${gistId}/comments?per_page=100`);
+    return await res.json();
+  } catch {
+    return [];
+  }
+}
+
+async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]);
+    }
+  };
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
+}
+
+function normalizeGist(gist, code, p5jsonText, comments, username) {
+  const firstComment = getFirstCommentText(
+    (comments || []).filter((c) => c?.user?.login?.toLowerCase() === username.toLowerCase())
+  );
+  const description = gist.description || firstComment || 'No description';
+  const additionalInfo = firstComment && gist.description ? firstComment : null;
+
+  let thumbnail = generateThumbnailFromId(gist.id);
+  if (gist.files?.['thumbnail.png']) thumbnail = gist.files['thumbnail.png'].raw_url;
+  else if (gist.files?.['thumbnail.jpg']) thumbnail = gist.files['thumbnail.jpg'].raw_url;
+  else if (gist.files?.['thumbnail.jpeg']) thumbnail = gist.files['thumbnail.jpeg'].raw_url;
+
+  const cdnUrls = [];
+  const dependencies = ['p5.js'];
+
+  if (code) {
+    for (const dep of extractNpmDependencies(code)) {
+      if (!dependencies.includes(dep)) dependencies.push(dep);
+      const url = packageToCdnUrl(dep);
+      if (url && !cdnUrls.includes(url)) cdnUrls.push(url);
+    }
+  }
+
+  if (p5jsonText) {
+    const p5 = parseP5Json(p5jsonText);
+    for (const dep of p5.dependencies) {
+      if (!dependencies.includes(dep)) dependencies.push(dep);
+    }
+    for (const url of p5.cdnUrls) {
+      if (!cdnUrls.includes(url)) cdnUrls.push(url);
+    }
+  }
+
+  return {
+    id: gist.id,
+    title: generateTitleFromDescription(gist.description, gist.id),
+    description: additionalInfo || description,
+    date: formatDate(gist.created_at),
+    updatedAt: gist.updated_at,
+    createdAt: gist.created_at,
+    tags: [],
+    thumbnail,
+    technicalDetails: { rendering: 'CANVAS 2D', dependencies },
+    gistUrl: gist.html_url,
+    code,
+    cdnUrls,
+    legacyVersion: code ? extractLegacyVersion(code) : undefined,
+  };
+}
+
+async function loadSketches(config) {
+  const username = config?.github?.username;
+  if (!username) throw new Error('Missing github.username in sitemeta.json');
+
+  const includeMarker = config?.github?.gistIncludeMarker?.trim() || '';
+  const gists = await fetchGists(username);
+  const sketchGists = gists.filter((gist) => gist.files && gist.files['sketch.js']);
+
+  const results = await mapWithConcurrency(sketchGists, 6, async (gist) => {
+    const sketchFile = gist.files['sketch.js'];
+    let code;
+    try {
+      code = await fetchText(sketchFile.raw_url);
+    } catch (err) {
+      console.warn(`[skchbk] Failed to fetch code for gist ${gist.id}`, err);
+    }
+
+    if (includeMarker) {
+      if (!code || !code.startsWith(includeMarker)) return null;
+    }
+
+    const [comments, p5jsonText] = await Promise.all([
+      fetchGistComments(gist.id),
+      gist.files['p5.json'] ? fetchText(gist.files['p5.json'].raw_url).catch(() => undefined) : Promise.resolve(undefined),
+    ]);
+
+    return normalizeGist(gist, code, p5jsonText, comments, username);
+  });
+
+  const sketches = results.filter(Boolean);
+  sketches.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  return sketches;
+}
+
+/* ----------------------- p5 runtime/loader ---------------------- */
+
+const scriptCache = new Map(); // url -> Promise<void>
+const DEFAULT_P5_VERSION = '1.11.11';
+const LATEST_LEGACY_FALLBACK = '1.11.3';
+
+function loadScript(url, attrs = {}) {
+  if (scriptCache.has(url)) return scriptCache.get(url);
+
+  const existing = document.querySelector(`script[data-src="${CSS.escape(url)}"]`);
+  if (existing) {
+    if (existing.dataset.loaded === 'true') {
+      const done = Promise.resolve();
+      scriptCache.set(url, done);
+      return done;
+    }
+    const pending = new Promise((resolve, reject) => {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error(`Failed to load ${url}`)), { once: true });
+    });
+    scriptCache.set(url, pending);
+    return pending;
+  }
+
+  const promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    script.async = true;
+    script.dataset.src = url;
+    for (const [k, v] of Object.entries(attrs)) script.setAttribute(k, v);
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve();
+    };
+    script.onerror = () => reject(new Error(`Failed to load ${url}`));
+    document.head.appendChild(script);
+  });
+  scriptCache.set(url, promise);
+  return promise;
+}
+
+function p5CdnUrl(version) {
+  return `https://cdn.jsdelivr.net/npm/p5@${version}/lib/p5.min.js`;
+}
+
+async function ensureP5(version) {
+  const v = version || DEFAULT_P5_VERSION;
+  const url = p5CdnUrl(v);
+  try {
+    await loadScript(url, { 'data-p5-version': v });
+  } catch (err) {
+    if (!version) throw err;
+    console.warn(`[skchbk] Failed to load p5@${v}, falling back to ${LATEST_LEGACY_FALLBACK}`);
+    await loadScript(p5CdnUrl(LATEST_LEGACY_FALLBACK), { 'data-p5-version': LATEST_LEGACY_FALLBACK });
+  }
+  if (!window.p5) throw new Error('p5 did not load');
+  try { window.p5.disableFriendlyErrors = true; } catch {}
+}
+
+async function ensureDeps(cdnUrls) {
+  const urls = [...new Set((cdnUrls || []).filter(Boolean))];
+  for (const url of urls) {
+    try {
+      await loadScript(url);
+    } catch (err) {
+      console.warn(`[skchbk] Failed to load dependency ${url}`, err);
+    }
+  }
+}
+
+const GLOBAL_MODE_RE = /\bfunction\s+(setup|draw|preload)\s*\(/m;
+const warnedSketches = new Set();
+
+function wrapSketchCode(code) {
+  if (!code) return null;
+  if (GLOBAL_MODE_RE.test(code) && !warnedSketches.has(code)) {
+    warnedSketches.add(code);
+    console.warn('[skchbk] Global-mode p5 sketch detected. Prefer instance mode (const sketch = (p) => { ... }).');
+  }
+  return function wrapped(p) {
+    try {
+      const fn = new Function('p', code + '\nif (typeof sketch === "function") sketch(p);');
+      fn(p);
+    } catch (e) {
+      console.error('[skchbk] Error in sketch:', e);
+      p.setup = () => {
+        p.createCanvas(400, 400);
+        p.background(245);
+        p.fill(40);
+        p.textAlign(p.CENTER, p.CENTER);
+        p.textSize(14);
+        p.text('Sketch load error', p.width / 2, p.height / 2);
+      };
+    }
+  };
+}
+
+function createP5Instance(code, container, options = {}) {
+  const sketchFn = wrapSketchCode(code);
+  if (!sketchFn) return null;
+
+  const P5 = window.p5;
+  if (!P5) throw new Error('p5 not available');
+
+  let instance = null;
+  instance = new P5((p) => {
+    sketchFn(p);
+
+    // For gallery previews: render one frame then stop to save CPU.
+    if (options.preview) {
+      const originalSetup = p.setup;
+      p.setup = function (...args) {
+        const result = typeof originalSetup === 'function' ? originalSetup.apply(p, args) : undefined;
+        // If the sketch already called noLoop, respect it.
+        return result;
+      };
+      const originalDraw = p.draw;
+      p.draw = function (...args) {
+        if (typeof originalDraw === 'function') originalDraw.apply(p, args);
+        if (!options.keepRunning) {
+          try { p.noLoop(); } catch {}
+        }
+      };
+    }
+  }, container);
+
+  return instance;
+}
+
+/* ------------------------ Web Components ----------------------- */
+
+class P5Preview extends HTMLElement {
+  constructor() {
+    super();
+    this._instance = null;
+    this._mountToken = 0;
+    this._code = '';
+    this._cdnUrls = [];
+    this._legacyVersion = undefined;
+    this._preview = false;
+    this._ready = false;
+    this._observer = null;
+  }
+
+  static get observedAttributes() {
+    return ['active'];
+  }
+
+  set config(value) {
+    this._code = value?.code || '';
+    this._cdnUrls = value?.cdnUrls || [];
+    this._legacyVersion = value?.legacyVersion;
+    this._preview = !!value?.preview;
+    this._autorun = value?.autorun !== false;
+    this._pendingConfig = true;
+    this._mountedOnce = false;
+    if (this.isConnected) {
+      if (!this._preview) this._visible = true;
+      this._maybeMount();
+    }
+  }
+
+  connectedCallback() {
+    this.classList.add('preview-frame');
+    if (!this.querySelector('.preview-placeholder')) {
+      this.innerHTML = '<div class="preview-placeholder" aria-hidden="true"></div>';
+    }
+    this._setupObserver();
+    // For non-preview (detail) mounts, don't wait for intersection.
+    if (!this._preview && this._pendingConfig) {
+      this._visible = true;
+      this._maybeMount();
+    }
+  }
+
+  disconnectedCallback() {
+    this._teardown();
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
+  }
+
+  attributeChangedCallback() {
+    this._maybeMount();
+  }
+
+  _setupObserver() {
+    if (this._observer) return;
+    this._observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          this._visible = true;
+          this._maybeMount();
+          // Once mounted, we can stop observing.
+          if (this._mountedOnce && this._preview) {
+            this._observer?.disconnect();
+            this._observer = null;
+          }
+        } else {
+          this._visible = false;
+        }
+      }
+    }, { rootMargin: '300px 0px' });
+    this._observer.observe(this);
+  }
+
+  _maybeMount() {
+    if (!this._pendingConfig || !this._code) return;
+    if (!this._visible && this._preview) return;
+    // If already mounted with same config, skip.
+    if (this._mountedOnce) return;
+    this._mount();
+  }
+
+  async _mount() {
+    const token = ++this._mountToken;
+    this._mountedOnce = true;
+    this.innerHTML = '<div class="preview-placeholder" aria-hidden="true"></div>';
+
+    if (!this._code) {
+      this.innerHTML = '<div class="preview-placeholder" aria-hidden="true"></div>';
+      return;
+    }
+
+    try {
+      await ensureDeps(this._cdnUrls);
+      await ensureP5(this._legacyVersion);
+      if (token !== this._mountToken || !this.isConnected) return;
+
+      this.innerHTML = '';
+      const mount = document.createElement('div');
+      mount.className = 'canvas-mount';
+      mount.style.width = '100%';
+      mount.style.height = '100%';
+      mount.style.display = 'flex';
+      mount.style.alignItems = 'center';
+      mount.style.justifyContent = 'center';
+      this.appendChild(mount);
+
+      this._instance = createP5Instance(this._code, mount, {
+        preview: this._preview,
+        keepRunning: !this._preview,
+      });
+    } catch (err) {
+      console.error('[skchbk] Preview mount failed', err);
+      if (token !== this._mountToken) return;
+      this.innerHTML = '<div class="status-box error" style="margin:16px;">Failed to load sketch preview.</div>';
+    }
+  }
+
+  reload() {
+    this._teardownInstance();
+    this._mountedOnce = false;
+    this._pendingConfig = true;
+    this._visible = true;
+    this._mount();
+  }
+
+  _teardownInstance() {
+    this._mountToken++;
+    if (this._instance) {
+      try { this._instance.remove(); } catch {}
+      this._instance = null;
+    }
+  }
+
+  _teardown() {
+    this._teardownInstance();
+  }
+}
+
+customElements.define('p5-preview', P5Preview);
+
+class SketchCard extends HTMLElement {
+  set sketch(value) {
+    this._sketch = value;
+    this.render();
+  }
+
+  get sketch() {
+    return this._sketch;
+  }
+
+  connectedCallback() {
+    if (this._sketch) this.render();
+  }
+
+  render() {
+    const s = this._sketch;
+    if (!s) return;
+
+    const noLoop = hasNoLoop(s.code);
+    this.innerHTML = `
+      <article class="sketch-card" tabindex="0" role="link" aria-label="Open ${escapeHtml(s.title)}">
+        <div class="card-media">
+          ${noLoop ? `<div class="card-badge" title="This sketch uses noLoop()">${icon('alert')} <span>noLoop</span></div>` : ''}
+          <button class="card-top-action" data-action="copy-link" title="Copy link" aria-label="Copy sketch link">${icon('copy')}</button>
+          <div class="card-overlay"></div>
+        </div>
+        <div class="card-body">
+          <h3 class="card-title" title="${escapeHtml(s.title)}">${escapeHtml(s.title)}</h3>
+          <div class="card-date"><span class="meta-dot"></span><span>${escapeHtml(s.date || '')}</span></div>
+        </div>
+      </article>
+    `;
+
+    const media = this.querySelector('.card-media');
+    const preview = document.createElement('p5-preview');
+    preview.config = {
+      code: s.code,
+      cdnUrls: s.cdnUrls,
+      legacyVersion: s.legacyVersion,
+      preview: true,
+    };
+    media.insertBefore(preview, media.querySelector('.card-overlay'));
+
+    const card = this.querySelector('.sketch-card');
+    const navigate = () => goToSketch(s.id);
+
+    card.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('[data-action="copy-link"]');
+      if (copyBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        copySketchLink(s.id, copyBtn);
+        return;
+      }
+      navigate();
+    });
+
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        navigate();
+      }
+    });
+  }
+}
+
+customElements.define('sketch-card', SketchCard);
+
+async function copySketchLink(id, btn) {
+  const url = new URL(location.href);
+  url.hash = `#/sketch/${encodeURIComponent(id)}`;
+  const text = url.toString();
+  try {
+    await navigator.clipboard.writeText(text);
+    if (btn) {
+      const old = btn.innerHTML;
+      btn.innerHTML = '<span style="font-size:10px;letter-spacing:0.04em;">copied</span>';
+      setTimeout(() => { btn.innerHTML = old; }, 1200);
+    }
+  } catch {
+    // Fallback: prompt-less failure is fine.
+    console.warn('[skchbk] Copy failed');
+  }
+}
+
+/* --------------------------- Rendering ------------------------- */
+
+function setNavMeta(text) {
+  if (els.navMeta) els.navMeta.textContent = text;
+}
+
+function renderLoading() {
+  els.main.innerHTML = `
+    <div class="page-loading">
+      <div class="loading-line"></div>
+      <p class="font-mono-sm muted">Loading sketches from GitHub…</p>
+    </div>
+  `;
+}
+
+function renderError(message) {
+  els.main.innerHTML = `
+    <div class="section" style="padding-top:48px; padding-bottom:48px;">
+      <div class="section-inner">
+        <div class="status-box error">
+          <p style="margin:0 0 8px; font-size:0.85rem; letter-spacing:0.04em;">Could not load sketches</p>
+          <p style="margin:0; font-size:0.8rem; line-height:1.7;">${escapeHtml(message)}</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHome(sketches) {
+  const siteTitle = state.config?.site?.title || 'skchbk';
+  setDocumentMeta(siteTitle, state.config?.site?.description || 'A generative p5.js artifact archive.');
+  setNavMeta(`${sketches.length} sketch${sketches.length === 1 ? '' : 'es'}`);
+
+  if (!sketches.length) {
+    els.main.innerHTML = `
+      <section class="gallery">
+        <div class="gallery-header">
+          <h2 class="gallery-title">Gallery</h2>
+          <span class="gallery-count font-mono-xs">0 sketches</span>
+        </div>
+        <div class="gallery-grid">
+          <div class="empty-state font-mono-sm">No valid sketch gists found.</div>
+        </div>
+      </section>
+    `;
+    return;
+  }
+
+  const featured = sketches[0];
+  const rest = sketches.slice(1);
+
+  els.main.innerHTML = `
+    <section class="hero">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">Latest sketch</span>
+          <h1 class="hero-title">${escapeHtml(featured.title)}</h1>
+          <div class="hero-meta">
+            <span><span class="meta-dot"></span>${escapeHtml(featured.date || '')}</span>
+            <span>${escapeHtml((featured.technicalDetails?.dependencies || []).join(', '))}</span>
+          </div>
+          <button class="btn-primary" id="hero-open">
+            <span>Preview</span>
+            ${icon('chevronRight')}
+          </button>
+        </div>
+        <div class="hero-preview" id="hero-preview"></div>
+      </div>
+    </section>
+
+    <section class="gallery">
+      <div class="gallery-header">
+        <h2 class="gallery-title">Gallery</h2>
+        <span class="gallery-count font-mono-xs">${sketches.length} sketch${sketches.length === 1 ? '' : 'es'}</span>
+      </div>
+      <div class="gallery-grid" id="gallery-grid"></div>
+    </section>
+  `;
+
+  document.getElementById('hero-open').addEventListener('click', () => goToSketch(featured.id));
+
+  const heroPreview = document.getElementById('hero-preview');
+  const heroCard = document.createElement('sketch-card');
+  heroCard.sketch = featured;
+  heroPreview.appendChild(heroCard);
+
+  const grid = document.getElementById('gallery-grid');
+  sketches.forEach((sketch, index) => {
+    const item = document.createElement('div');
+    item.className = 'grid-item ' + (index === 0 ? 'col-8' : index === 1 ? 'col-4' : 'col-4');
+    const card = document.createElement('sketch-card');
+    card.sketch = sketch;
+    item.appendChild(card);
+    grid.appendChild(item);
+  });
+}
+
+function renderNotFound() {
+  setDocumentMeta('Not found', 'Sketch not found.');
+  setNavMeta('not found');
+  els.main.innerHTML = `
+    <div class="section" style="padding-top:48px; padding-bottom:48px;">
+      <div class="section-inner">
+        <div class="status-box">
+          <p style="margin:0 0 12px;">Sketch not found.</p>
+          <a class="text-btn" href="#/">${icon('arrowLeft')} <span>Back to gallery</span></a>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDetail(sketch, index, sketches) {
+  const siteTitle = state.config?.site?.title || 'skchbk';
+  setDocumentMeta(`${sketch.title} | ${siteTitle}`, sketch.description || '');
+  setNavMeta(`sketch ${index + 1} / ${sketches.length}`);
+
+  const prev = sketches[index - 1] || null;
+  const next = sketches[index + 1] || null;
+  const deps = sketch.technicalDetails?.dependencies || ['p5.js'];
+  const gistLink = sketch.gistUrl
+    ? `<a class="detail-link" href="${escapeHtml(sketch.gistUrl)}" target="_blank" rel="noopener">${icon('github')} <span>View gist</span></a>`
+    : '';
+  const hasCode = !!sketch.code;
+
+  els.main.innerHTML = `
+    <section class="detail">
+      <div class="detail-inner">
+        <div class="detail-nav">
+          <a class="text-btn" href="#/">${icon('arrowLeft')} <span>Gallery</span></a>
+          <div class="detail-nav-row">
+            <button class="text-btn" id="prev-sketch" ${prev ? '' : 'disabled'}>${icon('chevronLeft')} <span>Prev</span></button>
+            <button class="text-btn" id="next-sketch" ${next ? '' : 'disabled'}><span>Next</span> ${icon('chevronRight')}</button>
+          </div>
+        </div>
+
+        <div class="detail-main">
+          <div class="detail-header">
+            <h1 class="detail-title">${escapeHtml(sketch.title)}</h1>
+            <div>
+              <span class="detail-date-label">sketched on</span>
+              <div class="detail-date">${escapeHtml(sketch.date || '')}</div>
+            </div>
+          </div>
+
+          <div class="canvas-panel">
+            <div class="canvas-frame" id="canvas-frame">
+              <div id="detail-preview-host" style="width:100%;height:100%;"></div>
+              <div class="canvas-actions">
+                <button class="icon-btn" id="reload-sketch" title="Reload sketch" aria-label="Reload sketch">${icon('reload')}</button>
+                <button class="icon-btn" id="fullscreen-sketch" title="Fullscreen" aria-label="Fullscreen">${icon('fullscreen')}</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="detail-side">
+            <div class="detail-block">
+              <div class="detail-label">Description</div>
+              <p class="detail-description">${linkify(escapeHtml(sketch.description || 'No description'))}</p>
+            </div>
+
+            <div class="detail-block">
+              <div class="detail-label">Dependencies</div>
+              <div class="tag-list">
+                ${deps.map((d) => `<span class="tag">${escapeHtml(d)}</span>`).join('')}
+              </div>
+            </div>
+
+            <div class="detail-block">
+              <div class="detail-label">Links</div>
+              <div class="detail-links">
+                ${gistLink}
+                <button class="detail-link" id="copy-detail-link" type="button">${icon('copy')} <span>Copy link</span></button>
+              </div>
+            </div>
+          </aside>
+
+          ${hasCode ? `
+          <div class="code-section">
+            <button class="code-toggle" id="toggle-code" aria-expanded="false">
+              ${icon('code')} <span id="toggle-code-label">Show code</span>
+            </button>
+            <div class="code-panel" id="code-panel" hidden>
+              <div class="code-panel-header">
+                <span>sketch.js</span>
+                <div class="code-actions">
+                  <button class="small-btn" id="copy-code" type="button">Copy</button>
+                </div>
+              </div>
+              <pre class="code-block"><code id="code-block">${escapeHtml(sketch.code)}</code></pre>
+            </div>
+          </div>
+          ` : ''}
+        </div>
+      </div>
+    </section>
+  `;
+
+  const host = document.getElementById('detail-preview-host');
+  const mountPreview = () => {
+    host.innerHTML = '';
+    const preview = document.createElement('p5-preview');
+    host.appendChild(preview);
+    // Detail view: run continuously (not preview/noLoop mode).
+    preview.config = {
+      code: sketch.code,
+      cdnUrls: sketch.cdnUrls,
+      legacyVersion: sketch.legacyVersion,
+      preview: false,
+    };
+  };
+
+  mountPreview();
+
+  document.getElementById('reload-sketch').addEventListener('click', mountPreview);
+
+  document.getElementById('fullscreen-sketch').addEventListener('click', async () => {
+    const frame = document.getElementById('canvas-frame');
+    try {
+      if (!document.fullscreenElement) {
+        await frame.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.warn('Fullscreen failed', err);
+    }
+  });
+
+  document.getElementById('copy-detail-link').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const url = new URL(location.href);
+    url.hash = `#/sketch/${encodeURIComponent(sketch.id)}`;
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      const label = btn.querySelector('span');
+      const old = label.textContent;
+      label.textContent = 'Copied';
+      setTimeout(() => { label.textContent = old; }, 1200);
+    } catch {}
+  });
+
+  if (prev) document.getElementById('prev-sketch').addEventListener('click', () => goToSketch(prev.id));
+  if (next) document.getElementById('next-sketch').addEventListener('click', () => goToSketch(next.id));
+
+  const toggle = document.getElementById('toggle-code');
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      const panel = document.getElementById('code-panel');
+      const label = document.getElementById('toggle-code-label');
+      const expanded = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!expanded));
+      panel.hidden = expanded;
+      label.textContent = expanded ? 'Show code' : 'Hide code';
+    });
+  }
+
+  const copyCode = document.getElementById('copy-code');
+  if (copyCode) {
+    copyCode.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(sketch.code || '');
+        copyCode.textContent = 'Copied';
+        setTimeout(() => { copyCode.textContent = 'Copy'; }, 1200);
+      } catch {}
+    });
+  }
+}
+
+function linkify(escapedText) {
+  // Only linkify http(s) URLs in already-escaped text.
+  return escapedText.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+  });
+}
+
+/* --------------------------- Routing --------------------------- */
+
+function parseRoute() {
+  const hash = location.hash.replace(/^#/, '') || '/';
+  const sketchMatch = hash.match(/^\/sketch\/([^/?#]+)/);
+  if (sketchMatch) return { name: 'sketch', id: decodeURIComponent(sketchMatch[1]) };
+  return { name: 'home' };
+}
+
+function goHome() {
+  location.hash = '#/';
+}
+
+function goToSketch(id) {
+  location.hash = `#/sketch/${encodeURIComponent(id)}`;
+}
+
+function renderRoute() {
+  state.route = parseRoute();
+
+  if (state.loading) {
+    renderLoading();
+    return;
+  }
+  if (state.error) {
+    renderError(state.error);
+    return;
+  }
+
+  if (state.route.name === 'sketch') {
+    const index = state.sketches.findIndex((s) => s.id === state.route.id);
+    if (index === -1) {
+      renderNotFound();
+      return;
+    }
+    renderDetail(state.sketches[index], index, state.sketches);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    return;
+  }
+
+  renderHome(state.sketches);
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+window.addEventListener('hashchange', () => {
+  renderRoute();
+});
+
+/* ---------------------------- Theme ---------------------------- */
+
+function getSavedTheme() {
+  return localStorage.getItem('theme') || 'system';
+}
+
+function applyTheme(theme) {
+  const root = document.documentElement;
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const dark = theme === 'dark' || (theme === 'system' && prefersDark);
+  root.classList.toggle('dark', dark);
+  root.style.colorScheme = dark ? 'dark' : 'light';
+
+  const toggle = els.themeToggle;
+  if (toggle) {
+    toggle.dataset.active = theme;
+    toggle.querySelectorAll('.theme-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.theme === theme);
+    });
+  }
+}
+
+function setupTheme() {
+  let theme = getSavedTheme();
+  applyTheme(theme);
+
+  els.themeToggle?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-theme]');
+    if (!btn) return;
+    theme = btn.dataset.theme;
+    localStorage.setItem('theme', theme);
+    applyTheme(theme);
+  });
+
+  const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (media) {
+    const handler = () => {
+      if (getSavedTheme() === 'system') applyTheme('system');
+    };
+    if (media.addEventListener) media.addEventListener('change', handler);
+    else if (media.addListener) media.addListener(handler);
+  }
+}
+
+/* ----------------------------- Boot ---------------------------- */
+
+async function loadConfig() {
+  const res = await fetch(CONFIG_URL, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Failed to load sitemeta.json (${res.status})`);
+  return res.json();
+}
+
+function applyConfig(config) {
+  state.config = config;
+  const title = config?.site?.title || 'skchbk';
+  document.title = title;
+  if (els.brand) els.brand.textContent = title;
+  const meta = document.querySelector('meta[name="description"]');
+  if (meta && config?.site?.description) meta.setAttribute('content', config.site.description);
+  if (els.year) els.year.textContent = String(new Date().getFullYear());
+}
+
+async function boot() {
+  setupTheme();
+  renderLoading();
+
+  try {
+    const config = await loadConfig();
+    applyConfig(config);
+  } catch (err) {
+    console.error(err);
+    state.loading = false;
+    state.error = err.message || String(err);
+    renderRoute();
+    return;
+  }
+
+  try {
+    state.sketches = await loadSketches(state.config);
+    state.loading = false;
+    state.error = null;
+  } catch (err) {
+    console.error('[skchbk] Failed to load sketches', err);
+    state.loading = false;
+    state.error = err.message || String(err);
+  }
+
+  renderRoute();
+}
+
+boot();

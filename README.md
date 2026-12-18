@@ -1,68 +1,59 @@
-# sketchbook
+# skchbk
 
 ![skchbk](skchbk.png)
 
-> A Next.js gallery for p5.js sketches loaded from GitHub Gists.
+A vanilla JS gallery for p5.js sketches loaded live from GitHub Gists.
+
+No framework, no build step. The site is a static web app (`index.html` + `styles.css` + `app.js`) using Web Components for sketch previews.
+
+## Run locally
+
+Serve the folder with any static file server:
+
+```sh
+python3 -m http.server 3000
+```
+
+Then open `http://localhost:3000`.
 
 ## Configuration
 
-Edit the `sitemeta.json` file to configure your sketchbook:
+Edit `sitemeta.json`:
 
-```jsonc
+```json
 {
   "site": {
-    "title": "skchbk",            // Site title (used in <title>)
-    "description": "...",         // Meta description
-    "url": "https://example.com"  // Deployed URL
+    "title": "skchbk",
+    "description": "A generative p5.js artifact archive.",
+    "url": "https://skchbk.prjctimg.me"
   },
   "github": {
-    "username": "your-github-username",
-    "gistIncludeMarker": "// @sketch"  // Only include gists whose sketch.js starts with this string
-  },
-  "ga": {
-    "measurementId": ""  // Google Analytics 4 measurement ID (optional)
+    "username": "prjctimg",
+    "gistIncludeMarker": ""
   }
 }
 ```
 
-### GitHub token (optional)
+- `github.username`: GitHub account whose public gists are shown.
+- `github.gistIncludeMarker`: optional marker (e.g. `// @sketch`). When set, only gists whose `sketch.js` starts with that marker are included.
 
-The site always fetches gists live (never cached), which hits the
-unauthenticated GitHub API rate limit of **60 requests/hour per IP**. To
-raise that to 5,000 requests/hour, set a `GITHUB_TOKEN` (or `GH_TOKEN`)
-environment variable in your deployment/build environment — e.g. on Vercel,
-add it under **Project Settings → Environment Variables**:
-
-```
-GITHUB_TOKEN=ghp_your_token
-```
-
-The token must belong to — or have access to — the account specified as
-`github.username` above. It is read **server-side only**; never prefix it
-with `NEXT_PUBLIC_`, which would leak it into the client bundle. See
-`.env.example`.
-
-### Using GitHub Gists
+## Gist format
 
 Each gist must contain a `sketch.js` file. Optional files:
 
 | File | Purpose |
 |------|---------|
 | `p5.json` | Dependency definitions (`libs` field) |
+| `thumbnail.png` / `thumbnail.jpg` | Gallery thumbnail |
 
-The first GitHub comment on a gist (by the gist owner) becomes the sketch description.
+The first gist comment by the gist owner is used as extra description text.
 
-> [!caution]
-> Rendering is expensive. If your sketch is making the preview page lag, do most work in `setup()`, lower `frameRate()`, or call `noLoop()` at the end of `draw()`.
->
-> See [Optimizing p5.js Code for Performance](https://github.com/processing/p5.js/wiki/Optimizing-p5.js-Code-for-Performance)
+### Sketch format
 
-### Writing Sketches
+Use p5 instance mode:
 
-All sketches must use **instance mode**. Wrap your p5 code in a `sketch` function:
-
-```javascript
-// deps: d3-delaunay            ← npm packages for CDN loading
+```js
+// deps: d3-delaunay
 const sketch = (p) => {
   p.setup = () => {
     p.createCanvas(400, 400);
@@ -70,22 +61,20 @@ const sketch = (p) => {
 
   p.draw = () => {
     p.background(220);
-    p.ellipse(p.width / 2, p.height / 2, 50);
+    p.circle(p.width / 2, p.height / 2, 50);
   };
 };
 ```
 
-- Access all p5 functions and properties through the `p` parameter: `p.createCanvas()`, `p.background()`, `p.width`, `p.PI`, etc.
-- Declare CDN dependencies with `// deps:` at the top (comma-separated npm package names)
-- Define event handlers as instance methods: `p.mousePressed = () => {}` instead of `function mousePressed()`
+- Access p5 through the `p` parameter (`p.createCanvas()`, `p.width`, etc.).
+- Add CDN deps with `// deps:` (comma-separated npm package names).
+- For legacy p5, add `// @legacy 1.9.0` (or another version).
 
-## Contributors
+## Notes
 
-<!-- CONTRIBUTORS -->
-<p align="left">
-  <a href="https://github.com/prjctimg"><img src="https://github.com/prjctimg.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="prjctimg"/></a>
-</p>
-<!-- /CONTRIBUTORS -->
+- Gists are fetched live from the public GitHub API in the browser. Unauthenticated requests are rate-limited by GitHub.
+- Gallery previews render lazily and stop after the first frame to reduce CPU load.
+- Open a sketch to run it live, reload it, or view its source.
 
 ## License
 

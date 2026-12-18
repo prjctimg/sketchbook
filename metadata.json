@@ -1,7 +1,0 @@
-{
-  "name": "skchbk",
-  "description": "A generative p5.js artifact archive.",
-  "prompt": "Generative p5.js artifact archive and sketchbook",
-  "permissions": [],
-  "capabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
