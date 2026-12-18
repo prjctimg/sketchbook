@@ -509,21 +509,29 @@ function createP5Instance(code, container, options = {}) {
     }
 
     // Live detail preview: keep events scoped to the preview pane.
-    const isActive = () => {
-      const active = document.activeElement;
-      return container.matches(':hover') || container.contains(active) || (active === document.body);
-    };
+    const frame = container.closest('.canvas-frame') || container;
+    const isHovering = () => frame.matches(':hover');
     const isFocused = () => {
       const active = document.activeElement;
-      return container.matches(':hover') || container.contains(active);
+      return frame === active || frame.contains(active);
     };
 
     for (const name of interactionEvents) {
       if (typeof p[name] !== 'function') continue;
       const original = p[name];
-      const gate = name.startsWith('key') ? isFocused : isActive;
       p[name] = function (...args) {
-        if (!gate()) return true;
+        // Keyboard: only when preview is focused.
+        if (name.startsWith('key')) {
+          if (!isFocused()) return true;
+          return original.apply(this, args);
+        }
+        // Wheel: only when focused, otherwise let the page scroll.
+        if (name === 'mouseWheel') {
+          if (!isFocused()) return true;
+          return original.apply(this, args);
+        }
+        // Mouse/touch: only when pointer is over the preview pane.
+        if (!isHovering()) return true;
         return original.apply(this, args);
       };
     }
@@ -1079,6 +1087,40 @@ function renderDetail(sketch, index, sketches) {
 
   const frame = document.getElementById('canvas-frame');
   frame.addEventListener('pointerdown', () => frame.focus({ preventScroll: true }));
+  frame.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      frame.blur();
+    }
+  });
+
+  // Let the page scroll normally unless the preview is explicitly focused.
+  frame.addEventListener('wheel', (e) => {
+    const focused = document.activeElement === frame || frame.contains(document.activeElement);
+    if (!focused) {
+      e.stopImmediatePropagation();
+      // Do not preventDefault: allow page scroll.
+    }
+  }, { capture: true });
+
+  frame.addEventListener('touchmove', (e) => {
+    const focused = document.activeElement === frame || frame.contains(document.activeElement);
+    if (!focused) {
+      e.stopImmediatePropagation();
+    }
+  }, { capture: true, passive: false });
+
+  const blurIfOutside = (e) => {
+    if (!frame.isConnected) return;
+    if (frame.contains(e.target)) return;
+    if (document.activeElement === frame || frame.contains(document.activeElement)) {
+      frame.blur();
+    }
+  };
+  document.addEventListener('pointerdown', blurIfOutside, true);
+
+  routeCleanup = () => {
+    document.removeEventListener('pointerdown', blurIfOutside, true);
+  };
 
   document.getElementById('reload-sketch').addEventListener('click', () => {
     mountPreview();
@@ -1303,7 +1345,13 @@ function goToSketch(id) {
   location.hash = `#/sketch/${encodeURIComponent(id)}`;
 }
 
+let routeCleanup = null;
+
 function renderRoute() {
+  if (typeof routeCleanup === 'function') {
+    try { routeCleanup(); } catch {}
+    routeCleanup = null;
+  }
   state.route = parseRoute();
 
   if (state.loading) {
