@@ -623,6 +623,9 @@ class P5Preview extends HTMLElement {
         p5: P5,
       });
 
+      // Match the preview/container aspect ratio to the actual canvas size.
+      this._applyCanvasSizeWhenReady(mount, token);
+
       if (this._preview) {
         this._freezeWhenReady(mount, token);
       }
@@ -631,6 +634,43 @@ class P5Preview extends HTMLElement {
       if (token !== this._mountToken) return;
       this.innerHTML = '<div class="status-box error" style="margin:16px;">Failed to load sketch preview.</div>';
     }
+  }
+
+  _applyCanvasSizeWhenReady(mount, token) {
+    let attempts = 0;
+    const maxAttempts = 120;
+
+    const tryApply = () => {
+      if (token !== this._mountToken || !this.isConnected) return;
+      const canvas = mount.querySelector('canvas');
+      if (!canvas) {
+        if (attempts++ < maxAttempts) requestAnimationFrame(tryApply);
+        return;
+      }
+
+      // Prefer p5's logical size when available; fall back to element size.
+      const density = (typeof this._instance?.pixelDensity === 'function')
+        ? (this._instance.pixelDensity() || 1)
+        : (window.devicePixelRatio || 1);
+      const w = (this._instance?.width) || (canvas.width / density) || canvas.clientWidth || canvas.width;
+      const h = (this._instance?.height) || (canvas.height / density) || canvas.clientHeight || canvas.height;
+      if (!w || !h) {
+        if (attempts++ < maxAttempts) requestAnimationFrame(tryApply);
+        return;
+      }
+
+      const media = this.closest('.card-media') || this.closest('.canvas-frame');
+      if (media) {
+        const ratio = w / h;
+        // Clamp extreme ratios so previews remain usable.
+        const clamped = Math.min(1.8, Math.max(0.75, ratio));
+        media.style.aspectRatio = `${clamped}`;
+      }
+
+      // Aspect ratio is the main fix for excess whitespace inside cards.
+    };
+
+    requestAnimationFrame(tryApply);
   }
 
   _freezeWhenReady(mount, token) {
