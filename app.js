@@ -61,25 +61,44 @@ function packageToCdnUrl(pkg) {
 function parseP5Json(text) {
   try {
     const parsed = JSON.parse(text);
-    const libs = Array.isArray(parsed?.libs) ? parsed.libs : [];
     const cdnUrls = [];
     const dependencies = [];
-    for (const item of libs) {
-      if (typeof item !== 'string' || !item.trim()) continue;
-      const lib = item.trim();
-      if (lib.endsWith('.js') || lib.startsWith('http://') || lib.startsWith('https://')) {
-        cdnUrls.push(lib.startsWith('http') ? lib : `https://cdn.jsdelivr.net/npm/${lib}`);
-        const name = lib.split('/')[0] || lib;
+    const libs = parsed?.libs;
+
+    if (Array.isArray(libs)) {
+      for (const item of libs) {
+        if (typeof item !== 'string' || !item.trim()) continue;
+        const lib = item.trim();
+        if (lib.endsWith('.js') || lib.startsWith('http://') || lib.startsWith('https://')) {
+          cdnUrls.push(lib.startsWith('http') ? lib : `https://cdn.jsdelivr.net/npm/${lib}`);
+          const name = lib.split('/')[0] || lib;
+          if (!dependencies.includes(name)) dependencies.push(name);
+        } else {
+          const url = packageToCdnUrl(lib);
+          if (url) cdnUrls.push(url);
+          if (!dependencies.includes(lib)) dependencies.push(lib);
+        }
+      }
+    } else if (libs && typeof libs === 'object') {
+      for (const [name, version] of Object.entries(libs)) {
+        if (!name) continue;
         if (!dependencies.includes(name)) dependencies.push(name);
-      } else {
-        const url = packageToCdnUrl(lib);
-        if (url) cdnUrls.push(url);
-        if (!dependencies.includes(lib)) dependencies.push(lib);
+        const ver = typeof version === 'string' ? version.trim() : '';
+        if (ver.startsWith('http://') || ver.startsWith('https://')) {
+          cdnUrls.push(ver);
+        } else if (ver) {
+          cdnUrls.push(`https://cdn.jsdelivr.net/npm/${name}@${ver}`);
+        } else {
+          const url = packageToCdnUrl(name);
+          if (url) cdnUrls.push(url);
+        }
       }
     }
-    return { cdnUrls, dependencies };
+
+    const version = typeof parsed?.version === 'string' ? parsed.version.trim() : undefined;
+    return { cdnUrls, dependencies, version };
   } catch {
-    return { cdnUrls: [], dependencies: [] };
+    return { cdnUrls: [], dependencies: [], version: undefined };
   }
 }
 
@@ -243,17 +262,11 @@ function normalizeGist(gist, code, p5jsonText, comments, username) {
 
   const cdnUrls = [];
   const dependencies = ['p5.js'];
-
-  if (code) {
-    for (const dep of extractNpmDependencies(code)) {
-      if (!dependencies.includes(dep)) dependencies.push(dep);
-      const url = packageToCdnUrl(dep);
-      if (url && !cdnUrls.includes(url)) cdnUrls.push(url);
-    }
-  }
+  let p5Version;
 
   if (p5jsonText) {
     const p5 = parseP5Json(p5jsonText);
+    p5Version = p5.version;
     for (const dep of p5.dependencies) {
       if (!dependencies.includes(dep)) dependencies.push(dep);
     }
@@ -261,6 +274,20 @@ function normalizeGist(gist, code, p5jsonText, comments, username) {
       if (!cdnUrls.includes(url)) cdnUrls.push(url);
     }
   }
+
+  if (code) {
+    for (const dep of extractNpmDependencies(code)) {
+      if (!dependencies.includes(dep)) {
+        dependencies.push(dep);
+        const url = packageToCdnUrl(dep);
+        if (url && !cdnUrls.includes(url)) cdnUrls.push(url);
+      }
+    }
+  }
+
+  const legacyVersion = code ? extractLegacyVersion(code) : undefined;
+  // Prefer explicit @legacy comment; otherwise use p5.json version when present.
+  const runtimeVersion = legacyVersion || p5Version;
 
   return {
     id: gist.id,
@@ -275,7 +302,8 @@ function normalizeGist(gist, code, p5jsonText, comments, username) {
     gistUrl: gist.html_url,
     code,
     cdnUrls,
-    legacyVersion: code ? extractLegacyVersion(code) : undefined,
+    legacyVersion: runtimeVersion,
+    p5Version,
   };
 }
 
@@ -316,6 +344,7 @@ async function loadSketches(config) {
 /* ----------------------- p5 runtime/loader ---------------------- */
 
 const scriptCache = new Map(); // url -> Promise<void>
+const p5Constructors = new Map(); // version -> P5 constructor
 const DEFAULT_P5_VERSION = '1.11.11';
 const LATEST_LEGACY_FALLBACK = '1.11.3';
 
@@ -360,16 +389,28 @@ function p5CdnUrl(version) {
 
 async function ensureP5(version) {
   const v = version || DEFAULT_P5_VERSION;
+  if (p5Constructors.has(v)) return p5Constructors.get(v);
+
   const url = p5CdnUrl(v);
   try {
     await loadScript(url, { 'data-p5-version': v });
   } catch (err) {
     if (!version) throw err;
     console.warn(`[skchbk] Failed to load p5@${v}, falling back to ${LATEST_LEGACY_FALLBACK}`);
+    if (p5Constructors.has(LATEST_LEGACY_FALLBACK)) return p5Constructors.get(LATEST_LEGACY_FALLBACK);
     await loadScript(p5CdnUrl(LATEST_LEGACY_FALLBACK), { 'data-p5-version': LATEST_LEGACY_FALLBACK });
+    const fallbackCtor = window.p5;
+    if (!fallbackCtor) throw new Error('p5 did not load');
+    try { fallbackCtor.disableFriendlyErrors = true; } catch {}
+    p5Constructors.set(LATEST_LEGACY_FALLBACK, fallbackCtor);
+    return fallbackCtor;
   }
-  if (!window.p5) throw new Error('p5 did not load');
-  try { window.p5.disableFriendlyErrors = true; } catch {}
+
+  const ctor = window.p5;
+  if (!ctor) throw new Error('p5 did not load');
+  try { ctor.disableFriendlyErrors = true; } catch {}
+  p5Constructors.set(v, ctor);
+  return ctor;
 }
 
 async function ensureDeps(cdnUrls) {
@@ -384,17 +425,40 @@ async function ensureDeps(cdnUrls) {
 }
 
 const GLOBAL_MODE_RE = /\bfunction\s+(setup|draw|preload)\s*\(/m;
+const INSTANCE_MODE_RE = /\b(?:const|let|var)\s+sketch\s*=|\bfunction\s+sketch\s*\(|\bwindow\.sketch\s*=/;
 const warnedSketches = new Set();
 
 function wrapSketchCode(code) {
   if (!code) return null;
-  if (GLOBAL_MODE_RE.test(code) && !warnedSketches.has(code)) {
+
+  const isInstanceMode = INSTANCE_MODE_RE.test(code);
+  if (!isInstanceMode && GLOBAL_MODE_RE.test(code) && !warnedSketches.has(code)) {
     warnedSketches.add(code);
     console.warn('[skchbk] Global-mode p5 sketch detected. Prefer instance mode (const sketch = (p) => { ... }).');
   }
+
   return function wrapped(p) {
     try {
-      const fn = new Function('p', code + '\nif (typeof sketch === "function") sketch(p);');
+      if (isInstanceMode) {
+        const fn = new Function('p', code + '\nif (typeof sketch === "function") sketch(p);');
+        fn(p);
+        return;
+      }
+
+      // Global-mode compatibility: expose p5 API via with(p) and bind
+      // lifecycle functions back onto p for instance mode execution.
+      const hooks = [
+        'preload','setup','draw',
+        'mousePressed','mouseReleased','mouseMoved','mouseDragged','mouseClicked','mouseWheel','doubleClicked',
+        'keyPressed','keyReleased','keyTyped',
+        'touchStarted','touchMoved','touchEnded',
+        'windowResized','deviceMoved','deviceTurned','deviceShaken'
+      ];
+      const binder = hooks.map((name) =>
+        `try{ if(typeof ${name} === "function") p.${name} = ${name}; }catch(e){}`
+      ).join('\n');
+
+      const fn = new Function('p', `with (p) {\n${code}\n${binder}\n}`);
       fn(p);
     } catch (e) {
       console.error('[skchbk] Error in sketch:', e);
@@ -414,7 +478,7 @@ function createP5Instance(code, container, options = {}) {
   const sketchFn = wrapSketchCode(code);
   if (!sketchFn) return null;
 
-  const P5 = window.p5;
+  const P5 = options.p5 || window.p5;
   if (!P5) throw new Error('p5 not available');
 
   let instance = null;
@@ -540,7 +604,7 @@ class P5Preview extends HTMLElement {
 
     try {
       await ensureDeps(this._cdnUrls);
-      await ensureP5(this._legacyVersion);
+      const P5 = await ensureP5(this._legacyVersion);
       if (token !== this._mountToken || !this.isConnected) return;
 
       this.innerHTML = '';
@@ -556,6 +620,7 @@ class P5Preview extends HTMLElement {
       this._instance = createP5Instance(this._code, mount, {
         preview: this._preview,
         keepRunning: !this._preview,
+        p5: P5,
       });
     } catch (err) {
       console.error('[skchbk] Preview mount failed', err);
