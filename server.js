@@ -17,6 +17,9 @@ const STATIC_FILES = new Map([
   ['/app.js', 'app.js'],
   ['/sitemeta.json', 'sitemeta.json'],
   ['/skchbk.png', 'skchbk.png'],
+  ['/robots.txt', 'robots.txt'],
+  ['/sitemap.xml', 'sitemap.xml'],
+  ['/site.webmanifest', 'site.webmanifest'],
 ]);
 
 app.use((req, res) => {

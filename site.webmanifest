@@ -1,0 +1,16 @@
+{
+  "name": "skchbk",
+  "short_name": "skchbk",
+  "description": "A generative p5.js artifact archive.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f2937",
+  "icons": [
+    {
+      "src": "/skchbk.png",
+      "sizes": "1493x943",
+      "type": "image/png"
+    }
+  ]
+}

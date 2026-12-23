@@ -155,10 +155,67 @@ function debounce(fn, ms) {
   };
 }
 
+function setMetaTag(selector, attr, value) {
+  if (!value) return;
+  const el = document.querySelector(selector);
+  if (el) el.setAttribute(attr, value);
+}
+
+function resolveSiteUrl(config) {
+  const configured = config?.site?.url;
+  if (configured && /^https?:\/\//i.test(configured)) return configured.replace(/\/+$/, '');
+  return window.location.origin;
+}
+
+function resolveImageUrl(config) {
+  const img = config?.site?.image;
+  if (!img) return '';
+  if (/^https?:\/\//i.test(img)) return img;
+  return `${resolveSiteUrl(config)}${img.startsWith('/') ? '' : '/'}${img}`;
+}
+
+function updateJsonLd(config, title, description, url) {
+  const script = document.getElementById('seo-jsonld');
+  if (!script) return;
+  const site = config?.site || {};
+  const image = resolveImageUrl(config);
+  const author = site.author || config?.github?.username || '';
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description: description || site.description || '',
+    url,
+  };
+  if (image) data.image = image;
+  if (author) {
+    data.author = {
+      '@type': 'Person',
+      name: author,
+      url: `https://github.com/${encodeURIComponent(config?.github?.username || author)}`,
+    };
+  }
+  script.textContent = JSON.stringify(data, null, 2);
+}
+
 function setDocumentMeta(title, description) {
+  const config = state.config;
+  const baseUrl = resolveSiteUrl(config);
+  const canonicalUrl = location.hash ? `${baseUrl}/${location.hash}` : `${baseUrl}/`;
+  const desc = description || config?.site?.description || '';
+  const image = resolveImageUrl(config);
+
   document.title = title;
-  const meta = document.querySelector('meta[name="description"]');
-  if (meta && description) meta.setAttribute('content', description);
+  setMetaTag('meta[name="description"]', 'content', desc);
+  setMetaTag('meta[property="og:title"]', 'content', title);
+  setMetaTag('meta[property="og:description"]', 'content', desc);
+  setMetaTag('meta[property="og:url"]', 'content', canonicalUrl);
+  setMetaTag('meta[property="og:image"]', 'content', image);
+  setMetaTag('meta[name="twitter:title"]', 'content', title);
+  setMetaTag('meta[name="twitter:description"]', 'content', desc);
+  setMetaTag('meta[name="twitter:image"]', 'content', image);
+  setMetaTag('link[rel="canonical"]', 'href', canonicalUrl);
+  updateJsonLd(config, title, desc, canonicalUrl);
 }
 
 function icon(name) {
@@ -369,6 +426,7 @@ function loadScript(url, attrs = {}) {
     const script = document.createElement('script');
     script.src = url;
     script.async = true;
+    if (/^https?:\/\//i.test(url)) script.crossOrigin = 'anonymous';
     script.dataset.src = url;
     for (const [k, v] of Object.entries(attrs)) script.setAttribute(k, v);
     script.onload = () => {
@@ -386,30 +444,40 @@ function p5CdnUrl(version) {
   return `https://cdn.jsdelivr.net/npm/p5@${version}/lib/p5.min.js`;
 }
 
-async function ensureP5(version) {
+let p5LoadQueue = Promise.resolve();
+
+function ensureP5(version) {
   const v = version || DEFAULT_P5_VERSION;
-  if (p5Constructors.has(v)) return p5Constructors.get(v);
+  if (p5Constructors.has(v)) return Promise.resolve(p5Constructors.get(v));
 
-  const url = p5CdnUrl(v);
-  try {
-    await loadScript(url, { 'data-p5-version': v });
-  } catch (err) {
-    if (!version) throw err;
-    console.warn(`[skchbk] Failed to load p5@${v}, falling back to ${LATEST_LEGACY_FALLBACK}`);
-    if (p5Constructors.has(LATEST_LEGACY_FALLBACK)) return p5Constructors.get(LATEST_LEGACY_FALLBACK);
-    await loadScript(p5CdnUrl(LATEST_LEGACY_FALLBACK), { 'data-p5-version': LATEST_LEGACY_FALLBACK });
-    const fallbackCtor = window.p5;
-    if (!fallbackCtor) throw new Error('p5 did not load');
-    try { fallbackCtor.disableFriendlyErrors = true; } catch {}
-    p5Constructors.set(LATEST_LEGACY_FALLBACK, fallbackCtor);
-    return fallbackCtor;
-  }
+  const task = p5LoadQueue.then(async () => {
+    if (p5Constructors.has(v)) return p5Constructors.get(v);
 
-  const ctor = window.p5;
-  if (!ctor) throw new Error('p5 did not load');
-  try { ctor.disableFriendlyErrors = true; } catch {}
-  p5Constructors.set(v, ctor);
-  return ctor;
+    const url = p5CdnUrl(v);
+    try {
+      await loadScript(url, { 'data-p5-version': v });
+    } catch (err) {
+      if (!version) throw err;
+      console.warn(`[skchbk] Failed to load p5@${v}, falling back to ${LATEST_LEGACY_FALLBACK}`);
+      if (p5Constructors.has(LATEST_LEGACY_FALLBACK)) return p5Constructors.get(LATEST_LEGACY_FALLBACK);
+      await loadScript(p5CdnUrl(LATEST_LEGACY_FALLBACK), { 'data-p5-version': LATEST_LEGACY_FALLBACK });
+      const fallbackCtor = window.p5;
+      if (!fallbackCtor) throw new Error('p5 did not load');
+      try { fallbackCtor.disableFriendlyErrors = true; } catch {}
+      p5Constructors.set(LATEST_LEGACY_FALLBACK, fallbackCtor);
+      return fallbackCtor;
+    }
+
+    const ctor = window.p5;
+    if (!ctor) throw new Error('p5 did not load');
+    try { ctor.disableFriendlyErrors = true; } catch {}
+    p5Constructors.set(v, ctor);
+    return ctor;
+  });
+
+  // Keep the queue alive even if one version fails to load.
+  p5LoadQueue = task.catch(() => {});
+  return task;
 }
 
 async function ensureDeps(cdnUrls) {
@@ -500,6 +568,38 @@ function wrapSketchCode(code, P5) {
   };
 }
 
+function safeRemoveInstance(instance) {
+  if (!instance || typeof instance.remove !== 'function') return;
+  try {
+    const result = instance.remove();
+    if (result && typeof result.catch === 'function') {
+      result.catch(() => {});
+    }
+  } catch {}
+}
+
+function wrapLifecycleHook(p, hookName, afterRun) {
+  const original = p[hookName];
+  if (typeof original !== 'function' && !afterRun) return;
+  p[hookName] = function (...args) {
+    let result;
+    try {
+      if (typeof original === 'function') result = original.apply(this, args);
+    } catch (err) {
+      console.error(`[skchbk] Error in sketch ${hookName}():`, err);
+      try { p.noLoop(); } catch {}
+    }
+    if (result && typeof result.catch === 'function') {
+      result.catch((err) => {
+        console.error(`[skchbk] Async error in sketch ${hookName}():`, err);
+        try { p.noLoop(); } catch {}
+      });
+    }
+    if (afterRun) afterRun();
+    return result;
+  };
+}
+
 function createP5Instance(code, container, options = {}) {
   const P5 = options.p5 || window.p5;
   if (!P5) throw new Error('p5 not available');
@@ -517,6 +617,9 @@ function createP5Instance(code, container, options = {}) {
   instance = new P5((p) => {
     sketchFn(p);
 
+    wrapLifecycleHook(p, 'preload');
+    wrapLifecycleHook(p, 'setup');
+
     if (options.preview) {
       // Gallery previews are static snapshots: no interaction handlers and no
       // window-resize churn. Stop after the first frame to save CPU.
@@ -524,15 +627,15 @@ function createP5Instance(code, container, options = {}) {
         if (typeof p[name] === 'function') p[name] = undefined;
       }
 
-      const originalDraw = p.draw;
-      p.draw = function (...args) {
-        if (typeof originalDraw === 'function') originalDraw.apply(p, args);
+      wrapLifecycleHook(p, 'draw', () => {
         if (!options.keepRunning) {
           try { p.noLoop(); } catch {}
         }
-      };
+      });
       return;
     }
+
+    wrapLifecycleHook(p, 'draw');
 
     // Live detail preview: keep events scoped to the preview pane.
     const frame = container.closest('.canvas-frame') || container;
@@ -781,7 +884,7 @@ class P5Preview extends HTMLElement {
 
     // Remove the p5 instance to unregister its global/window listeners and
     // free internal state. p5.remove() also removes the canvas from DOM.
-    try { this._instance?.remove?.(); } catch {}
+    safeRemoveInstance(this._instance);
     this._instance = null;
 
     // Keep the rendered frame as a static canvas (no p5 runtime, no listeners).
@@ -814,7 +917,7 @@ class P5Preview extends HTMLElement {
   _teardownInstance() {
     this._mountToken++;
     if (this._instance) {
-      try { this._instance.remove(); } catch {}
+      safeRemoveInstance(this._instance);
       this._instance = null;
     }
   }
@@ -963,12 +1066,14 @@ function renderHome(sketches) {
 
   els.main.innerHTML = `
     <section class="hero">
+      <div class="hero-bg" id="hero-bg" aria-hidden="true"></div>
+      <div class="hero-bg-scrim" aria-hidden="true"></div>
       <div class="hero-grid">
         <div class="hero-copy">
-          <span class="eyebrow">Latest sketch</span>
+          <span class="eyebrow">Recently</span>
           <h1 class="hero-title">${escapeHtml(featured.title)}</h1>
           <button class="btn-primary" id="hero-open">
-            <span>Open sketch</span>
+            <span>preview</span>
             ${icon('chevronRight')}
           </button>
         </div>
@@ -978,13 +1083,24 @@ function renderHome(sketches) {
     <section class="gallery">
       <div class="gallery-header">
         <h2 class="gallery-title">Gallery</h2>
-        <span class="gallery-count font-mono-xs">${sketches.length} sketch${sketches.length === 1 ? '' : 'es'}</span>
       </div>
       <div class="gallery-grid" id="gallery-grid"></div>
     </section>
   `;
 
   document.getElementById('hero-open').addEventListener('click', () => goToSketch(featured.id));
+
+  const heroBg = document.getElementById('hero-bg');
+  if (heroBg && featured.code) {
+    const heroPreview = document.createElement('p5-preview');
+    heroBg.appendChild(heroPreview);
+    heroPreview.config = {
+      code: featured.code,
+      cdnUrls: featured.cdnUrls,
+      legacyVersion: featured.legacyVersion,
+      preview: true,
+    };
+  }
 
   const grid = document.getElementById('gallery-grid');
   sketches.forEach((sketch, index) => {
@@ -1417,11 +1533,19 @@ async function loadConfig() {
 
 function applyConfig(config) {
   state.config = config;
-  const title = config?.site?.title || 'skchbk';
-  document.title = title;
+  const site = config?.site || {};
+  const title = site.title || 'skchbk';
   if (els.brand) els.brand.textContent = title;
-  const meta = document.querySelector('meta[name="description"]');
-  if (meta && config?.site?.description) meta.setAttribute('content', config.site.description);
+  setMetaTag('meta[name="keywords"]', 'content', site.keywords);
+  setMetaTag('meta[name="author"]', 'content', site.author);
+  setMetaTag('meta[name="robots"]', 'content', site.robots);
+  setMetaTag('meta[name="theme-color"]', 'content', site.themeColor);
+  setMetaTag('meta[property="og:site_name"]', 'content', title);
+  setMetaTag('meta[property="og:locale"]', 'content', site.locale);
+  setMetaTag('meta[property="og:image:alt"]', 'content', site.imageAlt);
+  setMetaTag('meta[name="twitter:site"]', 'content', site.twitterHandle);
+  setMetaTag('meta[name="twitter:creator"]', 'content', site.twitterHandle);
+  setDocumentMeta(title, site.description);
   if (els.year) els.year.textContent = String(new Date().getFullYear());
 }
 

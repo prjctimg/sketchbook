@@ -1,0 +1,7 @@
+# robots.txt for skchbk
+# Edit crawl rules or update the Sitemap URL to match your custom domain.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://skchbk.prjctimg.me/sitemap.xml
