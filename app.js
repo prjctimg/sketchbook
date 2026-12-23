@@ -1485,19 +1485,38 @@ function getSavedTheme() {
   return localStorage.getItem('theme') || 'system';
 }
 
-function applyTheme(theme) {
-  const root = document.documentElement;
+function isDarkTheme(theme) {
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const dark = theme === 'dark' || (theme === 'system' && prefersDark);
-  root.classList.toggle('dark', dark);
-  root.style.colorScheme = dark ? 'dark' : 'light';
+  return theme === 'dark' || (theme === 'system' && prefersDark);
+}
 
+function applyTheme(theme, { defer = false } = {}) {
+  const root = document.documentElement;
+  const dark = isDarkTheme(theme);
+
+  const applyRootTheme = () => {
+    root.classList.toggle('dark', dark);
+    root.style.colorScheme = dark ? 'dark' : 'light';
+  };
+
+  // Update the toggle UI immediately so the pressed button gives instant feedback.
   const toggle = els.themeToggle;
   if (toggle) {
     toggle.dataset.active = theme;
     toggle.querySelectorAll('.theme-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.theme === theme);
+      const isActive = btn.dataset.theme === theme;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
+  }
+
+  // Toggling `.dark` on <html> forces a full-page style recalc/repaint.
+  // Defer it for user-driven clicks so the input handler returns quickly (INP),
+  // while keeping the toggle indicator responsive in the current frame.
+  if (defer) {
+    requestAnimationFrame(applyRootTheme);
+  } else {
+    applyRootTheme();
   }
 }
 
@@ -1508,15 +1527,18 @@ function setupTheme() {
   els.themeToggle?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-theme]');
     if (!btn) return;
-    theme = btn.dataset.theme;
+    const nextTheme = btn.dataset.theme;
+    if (!nextTheme || nextTheme === theme) return; // no-op if already selected
+    theme = nextTheme;
     localStorage.setItem('theme', theme);
-    applyTheme(theme);
+    applyTheme(theme, { defer: true });
   });
 
+  // Follow OS theme changes only when the user selected "system".
   const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   if (media) {
     const handler = () => {
-      if (getSavedTheme() === 'system') applyTheme('system');
+      if (getSavedTheme() === 'system') applyTheme('system', { defer: true });
     };
     if (media.addEventListener) media.addEventListener('change', handler);
     else if (media.addListener) media.addListener(handler);
