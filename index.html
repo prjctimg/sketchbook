@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>skchbk</title>
     <meta name="description" content="A generative p5.js artifact archive." />
+    <meta property="og:title" content="skchbk" />
+    <meta property="og:description" content="A generative p5.js artifact archive." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖌</text></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,7 +17,6 @@
     <div id="app" class="app">
       <header class="navbar">
         <a class="brand" href="#/" id="brand-link">skchbk</a>
-        <div class="nav-meta font-mono-xs" id="nav-meta">loading…</div>
       </header>
 
       <main id="main" class="main" aria-live="polite">
@@ -41,8 +42,12 @@
           </div>
           <div class="footer-copy font-mono-xs">
             <a href="https://prjctimg.me/blg/on-keeping-a-sketchbook" target="_blank" rel="noopener">What&apos;s a sketchbook ?</a>
-            <span class="dot">·</span>
-            <span>&copy; <span id="footer-year"></span>, <a href="https://prjctimg.me" target="_blank" rel="noopener">prjctimg</a></span>
+          </div>
+          <div class="footer-made font-mono-xs">
+            <span>Made with 💜 +</span>
+            <a class="p5-mark" href="https://p5js.org" target="_blank" rel="noopener" title="p5.js" aria-label="p5.js">
+              <svg width="13" height="13" viewBox="0 0 28 28" fill="none" aria-hidden="true"><path fill="#ED225D" d="M16.909 10.259l8.533-2.576 1.676 5.156-8.498 2.899 5.275 7.48-4.447 3.225-5.553-7.348-5.408 7.155-4.318-3.289 5.275-7.223L.88 12.647l1.678-5.16 8.598 2.771V1.364h5.754v8.895z"/></svg>
+            </a>
           </div>
         </div>
       </footer>

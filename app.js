@@ -427,7 +427,21 @@ const GLOBAL_MODE_RE = /\bfunction\s+(setup|draw|preload)\s*\(/m;
 const INSTANCE_MODE_RE = /\b(?:const|let|var)\s+sketch\s*=|\bfunction\s+sketch\s*\(|\bwindow\.sketch\s*=/;
 const warnedSketches = new Set();
 
-function wrapSketchCode(code) {
+function createSafeP5(P5, p, invokeSketch) {
+  if (!P5) return undefined;
+  return new Proxy(P5, {
+    construct(_target, args) {
+      if (typeof args[0] === 'function') invokeSketch(args[0]);
+      return p;
+    },
+    apply(_target, _thisArg, args) {
+      if (typeof args[0] === 'function') invokeSketch(args[0]);
+      return p;
+    },
+  });
+}
+
+function wrapSketchCode(code, P5) {
   if (!code) return null;
 
   const isInstanceMode = INSTANCE_MODE_RE.test(code);
@@ -437,10 +451,23 @@ function wrapSketchCode(code) {
   }
 
   return function wrapped(p) {
+    let invoked = false;
+    const invokeSketch = (fn) => {
+      if (invoked || typeof fn !== 'function') return;
+      invoked = true;
+      fn(p);
+    };
+    const safeP5 = createSafeP5(P5, p, invokeSketch);
+
     try {
       if (isInstanceMode) {
-        const fn = new Function('p', code + '\nif (typeof sketch === "function") sketch(p);');
-        fn(p);
+        const fn = new Function(
+          'p',
+          'p5',
+          '__skchbkInvoke',
+          `${code}\nif (typeof sketch === "function") __skchbkInvoke(sketch);`
+        );
+        fn(p, safeP5, invokeSketch);
         return;
       }
 
@@ -457,8 +484,8 @@ function wrapSketchCode(code) {
         `try{ if(typeof ${name} === "function") p.${name} = ${name}; }catch(e){}`
       ).join('\n');
 
-      const fn = new Function('p', `with (p) {\n${code}\n${binder}\n}`);
-      fn(p);
+      const fn = new Function('p', 'p5', `with (p) {\n${code}\n${binder}\n}`);
+      fn(p, safeP5);
     } catch (e) {
       console.error('[skchbk] Error in sketch:', e);
       p.setup = () => {
@@ -474,11 +501,11 @@ function wrapSketchCode(code) {
 }
 
 function createP5Instance(code, container, options = {}) {
-  const sketchFn = wrapSketchCode(code);
-  if (!sketchFn) return null;
-
   const P5 = options.p5 || window.p5;
   if (!P5) throw new Error('p5 not available');
+
+  const sketchFn = wrapSketchCode(code, P5);
+  if (!sketchFn) return null;
 
   const interactionEvents = [
     'mousePressed','mouseReleased','mouseMoved','mouseDragged','mouseClicked','mouseWheel','doubleClicked',
@@ -760,11 +787,18 @@ class P5Preview extends HTMLElement {
     // Keep the rendered frame as a static canvas (no p5 runtime, no listeners).
     if (canvasEl) {
       if (!canvasEl.isConnected) mount.replaceChildren(canvasEl);
+      const media = this.closest('.card-media');
+      if (media && canvasEl.width && canvasEl.height) {
+        const ratio = canvasEl.width / canvasEl.height;
+        const clamped = Math.min(1.8, Math.max(0.75, ratio));
+        media.style.aspectRatio = `${clamped}`;
+      }
       canvasEl.style.display = 'block';
+      canvasEl.style.width = '100%';
+      canvasEl.style.height = '100%';
       canvasEl.style.maxWidth = '100%';
       canvasEl.style.maxHeight = '100%';
-      canvasEl.style.width = 'auto';
-      canvasEl.style.height = 'auto';
+      canvasEl.style.objectFit = 'cover';
       canvasEl.classList.add('preview-still');
     }
   }
@@ -933,10 +967,6 @@ function renderHome(sketches) {
         <div class="hero-copy">
           <span class="eyebrow">Latest sketch</span>
           <h1 class="hero-title">${escapeHtml(featured.title)}</h1>
-          <div class="hero-meta">
-            <span><span class="meta-dot"></span>${escapeHtml(featured.date || '')}</span>
-            <span>${escapeHtml((featured.technicalDetails?.dependencies || []).join(', '))}</span>
-          </div>
           <button class="btn-primary" id="hero-open">
             <span>Open sketch</span>
             ${icon('chevronRight')}
@@ -989,7 +1019,6 @@ function renderDetail(sketch, index, sketches) {
 
   const prev = sketches[index - 1] || null;
   const next = sketches[index + 1] || null;
-  const deps = sketch.technicalDetails?.dependencies || ['p5.js'];
   const gistLink = sketch.gistUrl
     ? `<a class="detail-link" href="${escapeHtml(sketch.gistUrl)}" target="_blank" rel="noopener">${icon('github')} <span>View gist</span></a>`
     : '';
@@ -1009,7 +1038,6 @@ function renderDetail(sketch, index, sketches) {
           <div class="detail-header">
             <h1 class="detail-title">${escapeHtml(sketch.title)}</h1>
             <div>
-              <span class="detail-date-label">sketched on</span>
               <div class="detail-date">${escapeHtml(sketch.date || '')}</div>
             </div>
           </div>
@@ -1031,14 +1059,6 @@ function renderDetail(sketch, index, sketches) {
             </div>
 
             <div class="detail-block">
-              <div class="detail-label">Dependencies</div>
-              <div class="tag-list">
-                ${deps.map((d) => `<span class="tag">${escapeHtml(d)}</span>`).join('')}
-              </div>
-            </div>
-
-            <div class="detail-block">
-              <div class="detail-label">Links</div>
               <div class="detail-links">
                 ${gistLink}
                 <button class="detail-link" id="copy-detail-link" type="button">${icon('copy')} <span>Copy link</span></button>
