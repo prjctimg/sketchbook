@@ -1190,6 +1190,7 @@ function renderDetail(sketch, index, sketches) {
 
   const host = document.getElementById('detail-preview-host');
   const mountPreview = () => {
+    if (!host.isConnected) return;
     host.innerHTML = '';
     const preview = document.createElement('p5-preview');
     host.appendChild(preview);
@@ -1202,7 +1203,13 @@ function renderDetail(sketch, index, sketches) {
     };
   };
 
-  mountPreview();
+  // Defer the live p5 mount so the route transition can paint the detail shell
+  // first. Mounting/running a sketch is expensive and should not block navigation.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      mountPreview();
+    });
+  });
 
   const frame = document.getElementById('canvas-frame');
   frame.addEventListener('pointerdown', () => frame.focus({ preventScroll: true }));
@@ -1475,8 +1482,15 @@ function renderRoute() {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
+let pendingRouteRender = 0;
 window.addEventListener('hashchange', () => {
-  renderRoute();
+  // Yield to the next task so the click interaction can paint before the route swap.
+  // The route swap can be expensive (tearing down previews / mounting detail view).
+  if (pendingRouteRender) clearTimeout(pendingRouteRender);
+  pendingRouteRender = setTimeout(() => {
+    pendingRouteRender = 0;
+    renderRoute();
+  }, 0);
 });
 
 /* ---------------------------- Theme ---------------------------- */
