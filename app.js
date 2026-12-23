@@ -729,8 +729,8 @@ class P5Preview extends HTMLElement {
         if (attempts < maxAttempts) {
           requestAnimationFrame(tryFreeze);
         } else {
-          // Give up waiting; stop the loop to limit CPU.
-          try { this._instance?.noLoop?.(); } catch {}
+          // Give up waiting; stop and remove to avoid leaks.
+          this._detachPreviewInstance(mount);
         }
         return;
       }
@@ -739,34 +739,34 @@ class P5Preview extends HTMLElement {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (token !== this._mountToken || !this.isConnected) return;
-          try {
-            const url = canvas.toDataURL('image/png');
-            const img = document.createElement('img');
-            img.src = url;
-            img.alt = 'Sketch preview';
-            img.className = 'preview-still';
-            img.loading = 'lazy';
-            img.decoding = 'async';
-            img.style.width = '100%';
-            img.style.height = '100%';
-            img.style.objectFit = 'contain';
-            img.style.display = 'block';
-
-            // Stop and remove the p5 instance to free memory.
-            try { this._instance?.remove?.(); } catch {}
-            this._instance = null;
-
-            mount.replaceChildren(img);
-          } catch (err) {
-            // Canvas may be tainted; keep it but stop the loop.
-            console.warn('[skchbk] Could not snapshot preview, stopping loop instead.', err);
-            try { this._instance?.noLoop?.(); } catch {}
-          }
+          this._detachPreviewInstance(mount, canvas);
         });
       });
     };
 
     requestAnimationFrame(tryFreeze);
+  }
+
+  _detachPreviewInstance(mount, canvas) {
+    const canvasEl = canvas || mount.querySelector('canvas');
+
+    try { this._instance?.noLoop?.(); } catch {}
+
+    // Remove the p5 instance to unregister its global/window listeners and
+    // free internal state. p5.remove() also removes the canvas from DOM.
+    try { this._instance?.remove?.(); } catch {}
+    this._instance = null;
+
+    // Keep the rendered frame as a static canvas (no p5 runtime, no listeners).
+    if (canvasEl) {
+      if (!canvasEl.isConnected) mount.replaceChildren(canvasEl);
+      canvasEl.style.display = 'block';
+      canvasEl.style.maxWidth = '100%';
+      canvasEl.style.maxHeight = '100%';
+      canvasEl.style.width = 'auto';
+      canvasEl.style.height = 'auto';
+      canvasEl.classList.add('preview-still');
+    }
   }
 
   reload() {
