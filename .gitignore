@@ -8,3 +8,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Vercel build output
+public/

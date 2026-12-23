@@ -2,14 +2,21 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Minimal static server for local development / self-hosted Node deployments.
+// The production Vercel deploy uses the static `public/` output built by
+// `scripts/build.mjs` (see vercel.json), so this server is not used on Vercel.
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Bind to 0.0.0.0 so the dev server is reachable from containers/VMs.
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
 const app = express();
 
+// Explicit allowlist of files served by this dev server.
+// Keep in sync with the files copied by scripts/build.mjs.
 const STATIC_FILES = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],

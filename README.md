@@ -4,14 +4,19 @@
 
 A vanilla JS gallery for p5.js sketches loaded live from GitHub Gists.
 
-No framework, no build step. The site is a static web app (`index.html` + `styles.css` + `app.js`) using Web Components for sketch previews.
+No framework, no bundler. The site is a static web app (`index.html` + `styles.css` + `app.js`) using Web Components for sketch previews. A small `build` script exists only to assemble a `public/` folder for static hosts (e.g. Vercel).
 
 ## Run locally
 
 Serve the folder with any static file server:
 
 ```sh
+# Option A: simple static server
 python3 -m http.server 3000
+
+# Option B: the included Node dev server (serves the same static files)
+bun install
+bun run dev
 ```
 
 Then open `http://localhost:3000`.
