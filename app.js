@@ -170,7 +170,6 @@ function icon(name) {
     github: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.98 5.24.98 11.5c0 4.85 3.15 8.96 7.52 10.41.55.1.75-.24.75-.53v-1.87c-3.06.67-3.71-1.3-3.71-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.08-.67.08-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.67 2.56 1.19 3.19.91.1-.71.38-1.19.69-1.46-2.44-.28-5.01-1.22-5.01-5.43 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.92 0 0 .92-.29 3.02 1.13a10.5 10.5 0 0 1 5.5 0c2.1-1.42 3.02-1.13 3.02-1.13.6 1.52.22 2.64.11 2.92.7.77 1.13 1.75 1.13 2.95 0 4.22-2.57 5.15-5.02 5.42.39.34.74 1.01.74 2.04v3.03c0 .29.2.64.76.53A11.01 11.01 0 0 0 23.02 11.5C23.02 5.24 18.27.5 12 .5z"/></svg>',
     reload: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
     fullscreen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
-    code: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
     copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
     alert: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
@@ -994,7 +993,6 @@ function renderDetail(sketch, index, sketches) {
   const gistLink = sketch.gistUrl
     ? `<a class="detail-link" href="${escapeHtml(sketch.gistUrl)}" target="_blank" rel="noopener">${icon('github')} <span>View gist</span></a>`
     : '';
-  const hasCode = !!sketch.code;
 
   els.main.innerHTML = `
     <section class="detail">
@@ -1048,22 +1046,7 @@ function renderDetail(sketch, index, sketches) {
             </div>
           </aside>
 
-          ${hasCode ? `
-          <div class="code-section">
-            <button class="code-toggle" id="toggle-code" aria-expanded="false">
-              ${icon('code')} <span id="toggle-code-label">Show code</span>
-            </button>
-            <div class="code-panel" id="code-panel" hidden>
-              <div class="code-panel-header">
-                <span>sketch.js</span>
-                <div class="code-actions">
-                  <button class="small-btn" id="copy-code" type="button">Copy</button>
-                </div>
-              </div>
-              <pre class="code-block"><code id="code-block">${escapeHtml(sketch.code)}</code></pre>
-            </div>
-          </div>
-          ` : ''}
+
         </div>
       </div>
     </section>
@@ -1156,28 +1139,6 @@ function renderDetail(sketch, index, sketches) {
   if (prev) document.getElementById('prev-sketch').addEventListener('click', () => goToSketch(prev.id));
   if (next) document.getElementById('next-sketch').addEventListener('click', () => goToSketch(next.id));
 
-  const toggle = document.getElementById('toggle-code');
-  if (toggle) {
-    toggle.addEventListener('click', () => {
-      const panel = document.getElementById('code-panel');
-      const label = document.getElementById('toggle-code-label');
-      const expanded = toggle.getAttribute('aria-expanded') === 'true';
-      toggle.setAttribute('aria-expanded', String(!expanded));
-      panel.hidden = expanded;
-      label.textContent = expanded ? 'Show code' : 'Hide code';
-    });
-  }
-
-  const copyCode = document.getElementById('copy-code');
-  if (copyCode) {
-    copyCode.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(sketch.code || '');
-        copyCode.textContent = 'Copied';
-        setTimeout(() => { copyCode.textContent = 'Copy'; }, 1200);
-      } catch {}
-    });
-  }
 }
 
 function linkify(escapedText) {
