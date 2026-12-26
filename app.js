@@ -20,7 +20,6 @@ const els = {
   navMeta: document.getElementById('nav-meta'),
   year: document.getElementById('footer-year'),
   themeToggle: document.querySelector('.theme-toggle'),
-  themeIndicator: document.getElementById('theme-indicator'),
 };
 
 /* -------------------------- Utilities -------------------------- */
@@ -416,7 +415,10 @@ function loadScript(url, attrs = {}) {
     }
     const pending = new Promise((resolve, reject) => {
       existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error(`Failed to load ${url}`)), { once: true });
+      existing.addEventListener('error', () => {
+        scriptCache.delete(url);
+        reject(new Error(`Failed to load ${url}`));
+      }, { once: true });
     });
     scriptCache.set(url, pending);
     return pending;
@@ -433,7 +435,12 @@ function loadScript(url, attrs = {}) {
       script.dataset.loaded = 'true';
       resolve();
     };
-    script.onerror = () => reject(new Error(`Failed to load ${url}`));
+    script.onerror = () => {
+      // Drop the dead tag and cache entry so a later mount can retry.
+      script.remove();
+      scriptCache.delete(url);
+      reject(new Error(`Failed to load ${url}`));
+    };
     document.head.appendChild(script);
   });
   scriptCache.set(url, promise);
@@ -459,12 +466,19 @@ function ensureP5(version) {
     } catch (err) {
       if (!version) throw err;
       console.warn(`[skchbk] Failed to load p5@${v}, falling back to ${LATEST_LEGACY_FALLBACK}`);
-      if (p5Constructors.has(LATEST_LEGACY_FALLBACK)) return p5Constructors.get(LATEST_LEGACY_FALLBACK);
+      if (p5Constructors.has(LATEST_LEGACY_FALLBACK)) {
+        const cachedFallback = p5Constructors.get(LATEST_LEGACY_FALLBACK);
+        p5Constructors.set(v, cachedFallback);
+        return cachedFallback;
+      }
       await loadScript(p5CdnUrl(LATEST_LEGACY_FALLBACK), { 'data-p5-version': LATEST_LEGACY_FALLBACK });
       const fallbackCtor = window.p5;
       if (!fallbackCtor) throw new Error('p5 did not load');
       try { fallbackCtor.disableFriendlyErrors = true; } catch {}
       p5Constructors.set(LATEST_LEGACY_FALLBACK, fallbackCtor);
+      // Cache under the requested version too, so later mounts don't retry
+      // the doomed load and each get a stable constructor.
+      p5Constructors.set(v, fallbackCtor);
       return fallbackCtor;
     }
 
@@ -494,6 +508,23 @@ async function ensureDeps(cdnUrls) {
 const GLOBAL_MODE_RE = /\bfunction\s+(setup|draw|preload)\s*\(/m;
 const INSTANCE_MODE_RE = /\b(?:const|let|var)\s+sketch\s*=|\bfunction\s+sketch\s*\(|\bwindow\.sketch\s*=/;
 const warnedSketches = new Set();
+
+/* Timing helpers shared by the mount/freeze logic. p5 2.x starts instances
+   asynchronously (setup and the first draw run after the constructor returns),
+   so "the constructor returned" can never be treated as "the sketch is up". */
+const FIRST_FRAME_TIMEOUT_MS = 3000;
+const LIVE_START_TIMEOUT_MS = 4000;
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function nextFrames(count) {
+  return new Promise((resolve) => {
+    const step = (left) => (left <= 0 ? resolve() : requestAnimationFrame(() => step(left - 1)));
+    step(count);
+  });
+}
 
 function createSafeP5(P5, p, invokeSketch) {
   if (!P5) return undefined;
@@ -607,6 +638,19 @@ function createP5Instance(code, container, options = {}) {
   const sketchFn = wrapSketchCode(code, P5);
   if (!sketchFn) return null;
 
+  // Resolves once the sketch has produced its first frame (or, for sketches
+  // without draw(), finished setup). Both p5 generations run draw at least
+  // once even after noLoop(), which makes this a reliable cross-version
+  // "the sketch is alive and painted" signal.
+  let firstFrameDone = false;
+  let resolveFirstFrame;
+  const firstFrame = new Promise((resolve) => { resolveFirstFrame = resolve; });
+  const markFirstFrame = () => {
+    if (firstFrameDone) return;
+    firstFrameDone = true;
+    resolveFirstFrame();
+  };
+
   const interactionEvents = [
     'mousePressed','mouseReleased','mouseMoved','mouseDragged','mouseClicked','mouseWheel','doubleClicked',
     'keyPressed','keyReleased','keyTyped',
@@ -618,7 +662,7 @@ function createP5Instance(code, container, options = {}) {
     sketchFn(p);
 
     wrapLifecycleHook(p, 'preload');
-    wrapLifecycleHook(p, 'setup');
+    wrapLifecycleHook(p, 'setup', typeof p.draw === 'function' ? undefined : markFirstFrame);
 
     if (options.preview) {
       // Gallery previews are static snapshots: no interaction handlers and no
@@ -628,6 +672,7 @@ function createP5Instance(code, container, options = {}) {
       }
 
       wrapLifecycleHook(p, 'draw', () => {
+        markFirstFrame();
         if (!options.keepRunning) {
           try { p.noLoop(); } catch {}
         }
@@ -635,7 +680,7 @@ function createP5Instance(code, container, options = {}) {
       return;
     }
 
-    wrapLifecycleHook(p, 'draw');
+    wrapLifecycleHook(p, 'draw', markFirstFrame);
 
     // Live detail preview: keep events scoped to the preview pane.
     const frame = container.closest('.canvas-frame') || container;
@@ -675,7 +720,7 @@ function createP5Instance(code, container, options = {}) {
     }
   }, container);
 
-  return instance;
+  return { instance, firstFrame, firstFrameDone: () => firstFrameDone };
 }
 
 /* ------------------------ Web Components ----------------------- */
@@ -690,6 +735,7 @@ class P5Preview extends HTMLElement {
     this._legacyVersion = undefined;
     this._preview = false;
     this._ready = false;
+    this._liveRemounted = false;
     this._observer = null;
   }
 
@@ -702,9 +748,9 @@ class P5Preview extends HTMLElement {
     this._cdnUrls = value?.cdnUrls || [];
     this._legacyVersion = value?.legacyVersion;
     this._preview = !!value?.preview;
-    this._autorun = value?.autorun !== false;
     this._pendingConfig = true;
     this._mountedOnce = false;
+    this._liveRemounted = false;
     if (this.isConnected) {
       if (!this._preview) this._visible = true;
       this._maybeMount();
@@ -789,17 +835,22 @@ class P5Preview extends HTMLElement {
       mount.style.justifyContent = 'center';
       this.appendChild(mount);
 
-      this._instance = createP5Instance(this._code, mount, {
+      const handle = createP5Instance(this._code, mount, {
         preview: this._preview,
         keepRunning: !this._preview,
         p5: P5,
       });
+      this._instance = handle ? handle.instance : null;
 
       // Match the preview/container aspect ratio to the actual canvas size.
       this._applyCanvasSizeWhenReady(mount, token);
 
+      if (!handle) return;
+
       if (this._preview) {
-        this._freezeWhenReady(mount, token);
+        this._freezeWhenReady(handle, mount, token);
+      } else {
+        this._superviseLiveMount(handle, mount, token);
       }
     } catch (err) {
       console.error('[skchbk] Preview mount failed', err);
@@ -810,7 +861,7 @@ class P5Preview extends HTMLElement {
 
   _applyCanvasSizeWhenReady(mount, token) {
     let attempts = 0;
-    const maxAttempts = 120;
+    const maxAttempts = 250;
 
     const tryApply = () => {
       if (token !== this._mountToken || !this.isConnected) return;
@@ -845,40 +896,51 @@ class P5Preview extends HTMLElement {
     requestAnimationFrame(tryApply);
   }
 
-  _freezeWhenReady(mount, token) {
-    let attempts = 0;
-    const maxAttempts = 120; // ~2s at 60fps
+  async _freezeWhenReady(handle, mount, token) {
+    // Wait for the sketch's first real frame (bounded), then let it composite
+    // before detaching. p5 2.x starts asynchronously and always creates a
+    // blank default canvas before setup paints, so freezing on "a canvas
+    // exists" captures an empty frame.
+    await Promise.race([handle.firstFrame, waitMs(FIRST_FRAME_TIMEOUT_MS)]);
+    if (token !== this._mountToken || !this.isConnected) return;
 
-    const tryFreeze = () => {
-      if (token !== this._mountToken || !this.isConnected) return;
+    await nextFrames(2);
+    if (token !== this._mountToken || !this.isConnected) return;
 
-      const canvas = mount.querySelector('canvas');
-      attempts += 1;
-
-      if (!canvas) {
-        if (attempts < maxAttempts) {
-          requestAnimationFrame(tryFreeze);
-        } else {
-          // Give up waiting; stop and remove to avoid leaks.
-          this._detachPreviewInstance(mount);
-        }
-        return;
-      }
-
-      // Wait a couple frames so the first draw has actually painted.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (token !== this._mountToken || !this.isConnected) return;
-          this._detachPreviewInstance(mount, canvas);
-        });
-      });
-    };
-
-    requestAnimationFrame(tryFreeze);
+    this._detachPreviewInstance(mount);
   }
 
-  _detachPreviewInstance(mount, canvas) {
-    const canvasEl = canvas || mount.querySelector('canvas');
+  async _superviseLiveMount(handle, mount, token) {
+    // Live (detail) mounts: if the runtime never produces a frame — e.g. an
+    // async p5 2.x start dying silently — remount once with a fresh instance
+    // instead of leaving an empty frame behind.
+    await Promise.race([handle.firstFrame, waitMs(LIVE_START_TIMEOUT_MS)]);
+    if (token !== this._mountToken || !this.isConnected) return;
+    if (handle.firstFrameDone()) return;
+
+    const canvas = mount.querySelector('canvas');
+    // A canvas of the sketch's own size means setup ran; give it time (e.g.
+    // a setup that awaits assets). Only treat "no canvas at all" or the
+    // untouched default canvas as a dead start.
+    if (canvas && (canvas.width !== 100 || canvas.height !== 100)) return;
+
+    if (!this._liveRemounted) {
+      this._liveRemounted = true;
+      console.warn('[skchbk] Sketch did not start; remounting');
+      this.reload();
+      return;
+    }
+
+    this._instance = null;
+    safeRemoveInstance(handle.instance);
+    mount.remove();
+    this.innerHTML = '<div class="status-box error" style="margin:16px;">Sketch failed to start.</div>';
+  }
+
+  _detachPreviewInstance(mount) {
+    // Read the canvas fresh at detach time: setup may have replaced the
+    // default canvas since the freeze began.
+    const canvasEl = mount.querySelector('canvas');
 
     try { this._instance?.noLoop?.(); } catch {}
 
@@ -1282,13 +1344,6 @@ function renderDetail(sketch, index, sketches) {
   if (prev) document.getElementById('prev-sketch').addEventListener('click', () => goToSketch(prev.id));
   if (next) document.getElementById('next-sketch').addEventListener('click', () => goToSketch(next.id));
 
-}
-
-function linkify(escapedText) {
-  // Only linkify http(s) URLs in already-escaped text.
-  return escapedText.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
-  });
 }
 
 function sanitizeUrl(url) {
