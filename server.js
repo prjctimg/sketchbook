@@ -20,6 +20,7 @@ const app = express();
 const STATIC_FILES = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
+  ['/styles.css', 'styles.css'],
   ['/app.js', 'app.js'],
   ['/sitemeta.json', 'sitemeta.json'],
   ['/skchbk.png', 'skchbk.png'],
