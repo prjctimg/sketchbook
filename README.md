@@ -1,6 +1,6 @@
 # skchbk
 
-![skchbk](skchbk.png)
+![skchbk](screenshot.png)
 
 A tiny (~2kloc) gallery to showcase your p5.js sketches hosted on GitHub gists
 🎏.
