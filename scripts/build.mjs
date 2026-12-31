@@ -25,7 +25,6 @@ const outDir = path.join(root, 'public');
 // Keep this list in sync with the files referenced by index.html / server.js.
 const files = [
   'index.html',
-  'styles.css',
   'app.js',
   'sitemeta.json',
   'skchbk.png',

@@ -1,5 +1,6 @@
 {
   "name": "skchbk",
+  "description": "Showcase p5.js \ud83c\udf38 sketches hosted on GitHub gists \ud83c\udf8f",
   "private": true,
   "version": "1.0.0",
   "type": "module",

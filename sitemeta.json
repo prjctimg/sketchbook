@@ -1,10 +1,10 @@
 {
   "site": {
     "title": "skchbk",
-    "description": "A generative p5.js artifact archive.",
+    "description": "Showcase p5.js 🌸 sketches hosted on GitHub gists 🎏",
     "url": "https://skchbk.prjctimg.me",
     "image": "/skchbk.png",
-    "imageAlt": "skchbk — a generative p5.js artifact archive",
+    "imageAlt": "skchbk — Showcase p5.js 🌸 sketches hosted on GitHub gists 🎏",
     "keywords": "p5.js, generative art, prjctimg, skchbk, sketchbook",
     "author": "prjctimg",
     "robots": "index, follow",

@@ -1,7 +1,7 @@
 {
   "name": "skchbk",
   "short_name": "skchbk",
-  "description": "A generative p5.js artifact archive.",
+  "description": "Showcase p5.js 🌸 sketches hosted on GitHub gists 🎏",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
